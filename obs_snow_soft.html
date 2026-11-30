@@ -27,5 +27,6 @@ function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#fffdff';for(const f of fl
 const top=Math.max(...bank);if(top>.25*S){ctx.beginPath();ctx.moveTo(0,H+1);ctx.lineTo(0,H-bank[0]);for(let i=1;i<n-1;i++){ctx.quadraticCurveTo(i*step,H-bank[i],(i+.5)*step,H-(bank[i]+bank[i+1])/2);}ctx.lineTo(W,H-bank[n-1]);ctx.lineTo(W,H+1);ctx.closePath();const g=ctx.createLinearGradient(0,H-top,0,H);g.addColorStop(0,'rgba(255,253,255,.98)');g.addColorStop(1,'rgba(245,247,250,.96)');ctx.fillStyle=g;ctx.fill();}
 ctx.fillStyle='#fffdff';for(const f of spray)dot(f,Math.min(1,f.life/(f.max*.5)));ctx.globalAlpha=1;}
 function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;update(dt);draw();requestAnimationFrame(frame);}
+addEventListener('message',e=>{if(e.origin===location.origin&&e.source===window.parent&&e.data?.type==='snow-preview-gust')nextGust=clock;});
 addEventListener('resize',resize);resize();requestAnimationFrame(frame);
 </script></body></html>
