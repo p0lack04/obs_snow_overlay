@@ -4,10 +4,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 </style></head><body><canvas id="snow"></canvas><script>
 'use strict';
 // Настройки (размеры адаптируются к разрешению OBS).
-const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1};
+const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1,snowmen:0};
 // Необязательные параметры URL: ?density=1.5&windEvery=45&maxHeight=7
 const p=new URLSearchParams(location.search);
 for(const [k,min,max] of [['density',.1,3],['maxHeight',1,20],['windEvery',8,300],['windDuration',2,15],['windPower',.25,2],['opacity',.1,1]]){const v=p.get(k);if(v!==null&&v.trim()!==''&&Number.isFinite(+v))settings[k]=Math.max(min,Math.min(max,+v));}
+if(p.has('snowmen'))settings.snowmen=p.get('snowmen')==='1'?1:0;
 const canvas=document.getElementById('snow'),ctx=canvas.getContext('2d',{alpha:true});
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 let W=0,H=0,S=1,step=1,cap=0,n=0,bank=[],scratch=[],flakes=[],spray=[],target=0,clock=0,nextGust=settings.windEvery,gustStart=-1e6,gustDir=1,wind=0,smoothTime=0,last=performance.now();
@@ -22,11 +23,71 @@ for(let i=0;i<flakes.length;i++){const f=flakes[i];f.phase+=f.frequency*dt;f.x+=
 if(e>0){for(let i=0;i<n;i++){const old=bank[i];bank[i]=Math.max(0,old-(cap*.48+old*.28)*e*settings.windPower*dt);if(old-bank[i]>.004&&Math.random()<dt*e*3.1*settings.windPower)blown(i*step,H-old,e);}}
 smoothTime+=dt;if(smoothTime>.075){smoothTime=0;for(let i=0;i<n;i++)scratch[i]=bank[i]*.78+(bank[Math.max(0,i-1)]+bank[Math.min(n-1,i+1)])*.11;[bank,scratch]=[scratch,bank];}
 for(let i=spray.length-1;i>=0;i--){const f=spray[i];f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx+=wind*85*S*dt;f.vy+=35*S*dt;if(f.life<=0||f.x<-30*S||f.x>W+30*S||f.y>H+20*S)spray.splice(i,1);}}
+
+let snowmen=[],crumbs=[],nextMan=3;
+function spawnMan(){
+ if(snowmen.length>=3)return;
+ const x=rand(.08,.92);
+ if(snowmen.some(m=>Math.abs(m.x-x)<.12))return;
+ const size=rand(12,19),ground=heightAt(x*W)/S;
+ snowmen.push({x,size,base:Math.max(0,ground-2),age:0,life:rand(22,38),cover:0,tilt:rand(-.06,.06)});
+}
+function collapseMan(m){
+ const x=m.x*W,y=H-Math.min(m.base*S,heightAt(x)),r=m.size*S;
+ for(let j=0;j<36;j++){
+  const life=rand(.7,1.8);
+  crumbs.push({x:x+rand(-r,r),y:y-r*rand(.2,3.8),r:r*rand(.08,.33),vx:rand(-65,65)*S+wind*45*S,vy:rand(-55,15)*S,life,max:life});
+ }
+}
+function updateMen(dt){
+ if(!settings.snowmen)return;
+ if(clock>=nextMan){spawnMan();nextMan=clock+rand(8,15);}
+ for(let i=snowmen.length-1;i>=0;i--){
+  const m=snowmen[i];m.age+=dt;
+  const h=heightAt(m.x*W)/S;
+  m.base=Math.min(m.base,h);
+  m.cover=clamp(m.cover+dt*(.025*settings.density-Math.abs(wind)*.16),0,1);
+  if(m.age>=m.life){collapseMan(m);snowmen.splice(i,1);}
+ }
+ for(let i=crumbs.length-1;i>=0;i--){
+  const q=crumbs[i];q.life-=dt;q.vy+=155*S*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
+  if(q.y+q.r>=H-heightAt(q.x)){deposit({x:q.x,r:q.r});crumbs.splice(i,1);}
+  else if(q.life<=0||q.x<0||q.x>W)crumbs.splice(i,1);
+ }
+}
+function drawMen(){
+ if(!settings.snowmen)return;
+ for(const m of snowmen){
+  const r=m.size*S,x=m.x*W,y=H-Math.min(m.base*S,heightAt(x));
+  const appear=clamp(m.age/1.5,0,1),fall=clamp((m.age-m.life+2)/2,0,1);
+  ctx.save();ctx.translate(x,y);ctx.scale(appear,appear);ctx.rotate(m.tilt+Math.sin(clock*18)*fall*.14);
+  function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+  function ball(y,a){const g=ctx.createRadialGradient(-a*.32,y-a*.4,a*.08,0,y,a);g.addColorStop(0,'#fff');g.addColorStop(.7,'#f5f8fc');g.addColorStop(1,'#c7d8e6');circle(0,y,a,g);}
+  ball(-r*.76,r);ball(-r*2.03,r*.76);ball(-r*3.04,r*.56);
+  circle(-r*.19,-r*3.16,r*.067,'#263444');circle(r*.19,-r*3.16,r*.067,'#263444');
+  ctx.fillStyle='#ed9851';ctx.beginPath();ctx.moveTo(0,-r*3.04);ctx.lineTo(r*.48,-r*2.94);ctx.lineTo(0,-r*2.86);ctx.closePath();ctx.fill();
+  for(let j=0;j<3;j++)circle(0,-r*(1.55+j*.32),r*.075,'#455468');
+  ctx.strokeStyle='#78594a';ctx.lineWidth=r*.11;ctx.lineCap='round';
+  for(const d of [-1,1]){ctx.beginPath();ctx.moveTo(d*r*.59,-r*2);ctx.lineTo(d*r*1.35,-r*2.57);ctx.lineTo(d*r*1.49,-r*2.85);ctx.moveTo(d*r*1.35,-r*2.57);ctx.lineTo(d*r*1.62,-r*2.53);ctx.stroke();}
+  ctx.fillStyle='#a64148';ctx.fillRect(-r*.61,-r*2.65,r*1.22,r*.21);ctx.fillRect(r*.36,-r*2.55,r*.22,r*.69);
+  ctx.fillStyle='#344151';ctx.fillRect(-r*.4,-r*4.02,r*.8,r*.53);ctx.fillRect(-r*.67,-r*3.55,r*1.34,r*.16);
+  // A growing soft snow cap and dusting cover the details.
+  ctx.globalAlpha=m.cover*.95;
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-r*4.03,r*.44,r*(.05+.19*m.cover),0,0,Math.PI*2);ctx.fill();
+  for(const d of [-1,1]){ctx.beginPath();ctx.ellipse(d*r*.47,-r*2.42,r*.27,r*.12,0,0,Math.PI*2);ctx.fill();}
+  ctx.globalAlpha=1;
+  ctx.restore();
+ }
+ for(const q of crumbs){ctx.globalAlpha=clamp(q.life/.35,0,1);ctx.fillStyle='#f8fbff';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,Math.PI*2);ctx.fill();}
+ ctx.globalAlpha=1;
+}
+
 function dot(f,alpha){ctx.globalAlpha=f.a*alpha*settings.opacity;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();}
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#fffdff';for(const f of flakes)dot(f,1);ctx.globalAlpha=1;
+drawMen();
 const top=Math.max(...bank);if(top>.25*S){ctx.beginPath();ctx.moveTo(0,H+1);ctx.lineTo(0,H-bank[0]);for(let i=1;i<n-1;i++){ctx.quadraticCurveTo(i*step,H-bank[i],(i+.5)*step,H-(bank[i]+bank[i+1])/2);}ctx.lineTo(W,H-bank[n-1]);ctx.lineTo(W,H+1);ctx.closePath();const g=ctx.createLinearGradient(0,H-top,0,H);g.addColorStop(0,'rgba(255,253,255,.98)');g.addColorStop(1,'rgba(245,247,250,.96)');ctx.fillStyle=g;ctx.fill();}
 ctx.fillStyle='#fffdff';for(const f of spray)dot(f,Math.min(1,f.life/(f.max*.5)));ctx.globalAlpha=1;}
-function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;update(dt);draw();requestAnimationFrame(frame);}
-addEventListener('message',e=>{if(e.origin===location.origin&&e.source===window.parent&&e.data?.type==='snow-preview-gust')nextGust=clock;});
+function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;update(dt);updateMen(dt);draw();requestAnimationFrame(frame);}
+addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==='snow-preview-gust')nextGust=clock;if(e.data?.type==='snow-preview-man'&&settings.snowmen){if(snowmen.length){const m=snowmen.shift();collapseMan(m);}else spawnMan();}});
 addEventListener('resize',resize);resize();requestAnimationFrame(frame);
 </script></body></html>
