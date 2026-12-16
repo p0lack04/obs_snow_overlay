@@ -6,7 +6,9 @@
 <title>Snow Overlay — настройки OBS</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#101722;color:#edf4ff;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+body{margin:0;background:#101722;color:#edf4ff;font:16px/1.5 system-ui,sans-serif}
+/* Тёмная схема на родителе iframe скрывает прозрачный фон оверлея. */
+input,select,button{color-scheme:dark}
 main{max-width:1180px;margin:auto;padding:28px 20px}
 h1{font-size:clamp(28px,4vw,36px);margin:0}
 header{margin-bottom:20px;display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
