@@ -1,16 +1,243 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Snow Overlay — настройки OBS</title><style>
-*{box-sizing:border-box}body{margin:0;background:#101722;color:#edf4ff;font:16px/1.5 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:32px 20px}h1{font-size:clamp(28px,4vw,42px);margin:0}p{color:#aabbd0}h2{font-size:19px;margin:0 0 16px}.layout{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}.panel{background:#192433;border:1px solid #304155;border-radius:16px;padding:20px}label{display:flex;justify-content:space-between;gap:12px;font-size:14px}output{color:#9edaff;font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#91d6ff;margin:8px 0 19px}input[type=text]{width:100%;background:#101722;color:#e3efff;border:1px solid #425570;border-radius:8px;padding:12px;font:13px monospace}button{background:#9edaff;color:#10243a;font:600 14px system-ui;border:0;border-radius:9px;padding:12px 16px;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button.secondary{background:#304155;color:white}button:focus-visible,input:focus-visible{outline:2px solid #b5e5ff;outline-offset:3px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.preview{aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at 30% 20%,#415c78,#172538 65%,#0b1321)}.preview.light{background:#b9c5d0}.preview.check{background:repeating-conic-gradient(#4b5867 0% 25%,#344150 0% 50%) 0 0/24px 24px}iframe{position:absolute;width:100%;height:100%;border:0;pointer-events:none}.note{font-size:13px;color:#aabbd0}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}select{background:#26374b;color:white;border:1px solid #425570;border-radius:8px;padding:8px}a{color:#9edaff}#status{min-height:1.5em;font-size:13px;color:#b8e3c9}@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:20px 12px}.panel{padding:16px}}
-</style></head><body><main><p>OBS STUDIO / BROWSER SOURCE</p><h1>❄ Snow Overlay</h1><p>Настрой снег под свой стрим и скопируй готовую ссылку.</p><div class="layout"><section class="panel"><h2>Настройки снега</h2><div id="controls"></div><label style="align-items:center;margin-bottom:16px"><span>⛄ Маленькие снеговики</span><input type="checkbox" id="snowmen" style="accent-color:#91d6ff;width:20px;height:20px"></label><label for="snowmanStyle" style="margin-bottom:6px">Стилизация снеговиков</label><select id="snowmanStyle" style="width:100%;margin-bottom:8px"><option value="standard">Стандарт</option><option value="valorant">Valorant — агенты</option><option value="dota">Dota 2 — герои</option><option value="random">Рандом — все три стиля</option></select><p id="heroRoster" class="note" aria-live="polite"></p><p class="note">Снеговики появляются, покрываются снегом и рассыпаются в сугробы.</p><button class="secondary" id="reset">Сбросить настройки</button></section><div><section class="panel"><div class="toolbar"><h2 style="margin:0">Предпросмотр</h2><select id="background" aria-label="Фон предпросмотра"><option value="">Тёмный фон</option><option value="light">Светлый фон</option><option value="check">Шахматный фон</option></select></div><div class="preview" id="preview"><iframe id="frame" title="Анимация снега"></iframe></div><div class="actions"><button class="secondary" id="gust">Проверить порыв ветра</button><button class="secondary" id="manTest" disabled>Проверить снеговика</button></div><p class="note">Фон нужен только для предпросмотра. В OBS оверлей полностью прозрачный.</p></section><section class="panel" style="margin-top:20px"><h2>Ссылка для OBS</h2><input id="url" type="text" readonly aria-label="Ссылка на оверлей"><div class="actions"><button id="copy">Копировать ссылку</button><button class="secondary" id="open">Открыть оверлей</button></div><div id="status" role="status"></div><p class="note">В OBS добавь источник «Браузер», вставь ссылку в поле URL, укажи разрешение холста и размести источник поверх игры. После изменения настроек скопируй новую ссылку в OBS.</p><a href="https://github.com/p0lack04/obs_snow_overlay">Исходный код и инструкция на GitHub</a></section></div></div></main><script>
-const fields=[['density','Плотность снега',.1,3,.1,1,'×'],['maxHeight','Высота сугробов',1,20,1,5,'%'],['windEvery','Интервал ветра',8,300,1,30,' сек.'],['windDuration','Длительность ветра',2,15,1,5,' сек.'],['windPower','Сила ветра',.25,2,.05,1,'×'],['opacity','Прозрачность снежинок',.1,1,.05,1,'×']];
-const $=id=>document.getElementById(id), frame=$('frame'), url=$('url');let timer;
-for(const [key,name,min,max,step,def,unit] of fields){const label=document.createElement('label');label.htmlFor=key;label.textContent=name;const out=document.createElement('output');out.id=key+'Value';label.append(out);const input=document.createElement('input');Object.assign(input,{type:'range',id:key,min,max,step,value:def});const saved=new URLSearchParams(location.search).get(key);if(saved!==null&&saved.trim()!==''&&Number.isFinite(+saved))input.value=Math.max(min,Math.min(max,+saved));input.addEventListener('input',refresh);$('controls').append(label,input);}
-$('snowmen').checked=new URLSearchParams(location.search).get('snowmen')==='1';$('snowmen').addEventListener('change',refresh);const initialStyle=new URLSearchParams(location.search).get('snowmanStyle');$('snowmanStyle').value=['standard','valorant','dota','random'].includes(initialStyle)?initialStyle:'standard';$('snowmanStyle').addEventListener('change',refresh);$('manTest').onclick=()=>frame.contentWindow.postMessage({type:'snow-preview-man'},location.origin);
-function link(){const u=new URL('obs_snow_soft.html',location.href);for(const [key] of fields)u.searchParams.set(key,$(key).value);u.searchParams.set('snowmen',$('snowmen').checked?'1':'0');u.searchParams.set('snowmanStyle',$('snowmanStyle').value);return u;}
-function refresh(){$('heroRoster').textContent=({standard:'Классический снеговик',valorant:'Clove, Hush, Chamber, Jett, Sage, Omen, Killjoy, Viper, Reyna',dota:'Pudge, Hoodwink, Windranger, Drow Ranger, Shadow Fiend, Invoker',random:'Классика + 9 агентов Valorant + 6 героев Dota 2'})[$('snowmanStyle').value];$('snowmanStyle').disabled=!$('snowmen').checked;$('manTest').disabled=!$('snowmen').checked;for(const [key,name,min,max,step,def,unit] of fields)$(key+'Value').textContent=$(key).value+unit;url.value=link().href;$('status').textContent='';clearTimeout(timer);timer=setTimeout(()=>{if(frame.src!==url.value)frame.src=url.value;},180);}
-$('reset').onclick=()=>{for(const [key,name,min,max,step,def] of fields)$(key).value=def;$('snowmen').checked=false;$('snowmanStyle').value='standard';refresh();};
-$('background').onchange=e=>$('preview').className='preview '+e.target.value;
-$('gust').onclick=()=>{frame.contentWindow.postMessage({type:'snow-preview-gust'},location.origin);};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(url.value);$('status').textContent='Ссылка скопирована!';}catch{url.select();$('status').textContent='Нажми Ctrl+C или Cmd+C, чтобы скопировать ссылку.';}};
-$('open').onclick=()=>window.open(url.value,'_blank','noopener,noreferrer');refresh();
-</script></body></html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow Overlay — настройки OBS</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101722;color:#edf4ff;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1180px;margin:auto;padding:28px 20px}
+h1{font-size:clamp(28px,4vw,36px);margin:0}
+header{margin-bottom:20px;display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+header p{margin:0;font-size:14px}
+p{color:#aabbd0}
+h2{font-size:18px;margin:0 0 16px}
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:#192433;border:1px solid #304155;border-radius:16px;padding:20px;min-width:0}
+.panel+.panel{margin-top:16px}
+label,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+output,a{color:#9edaff}
+output{font-variant-numeric:tabular-nums}
+input{accent-color:#91d6ff}
+input[type=range]{width:100%;margin:7px 0 16px}
+input[type=checkbox]{width:19px;height:19px;cursor:pointer;margin:0}
+input[type=text],input[type=time],select{background:#101b2a;color:#e3efff;border:1px solid #425570;border-radius:8px;padding:9px 10px;font:14px system-ui;max-width:100%}
+input[type=text]{font:13px monospace;width:100%;padding:12px}
+input[type=time]{width:100%;padding:8px 5px;text-align:center;font-variant-numeric:tabular-nums}
+button{background:#9edaff;color:#10243a;font:600 14px system-ui;border:0;border-radius:9px;padding:11px 14px;cursor:pointer}
+:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#304155;color:white}
+button[aria-pressed=true]{color:#10243a;background:#9edaff}
+button:enabled:hover{filter:brightness(1.09)}
+:focus-visible{outline:2px solid #b5e5ff;outline-offset:3px}
+.actions,.toolbar,.times{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.actions{margin-top:12px}
+.toolbar{justify-content:space-between;margin-bottom:12px}
+.toolbar h2{margin:0}
+.times label{display:block;flex:1;min-width:104px;color:#cad9ea}
+.times input{margin-top:5px}
+.preview{aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at 30% 20%,#415c78,#172538 65%,#0b1321)}
+.preview.light{background:#b9c5d0}
+.preview.check{background:repeating-conic-gradient(#4b5867 0% 25%,#344150 0% 50%) 0 0/24px 24px}
+iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointer-events:none}
+.preview.zoom iframe{width:205%;height:205%}
+.note,#status,#timeError{font-size:13px;margin:10px 0 0;color:#aabbd0}
+#status{color:#b8e3c9}
+#timeError{color:#ffb6a8}
+#status:empty,#timeError:empty{margin:0}
+#snowmanStyle{width:100%;margin-top:6px}
+#treeHeading{font-size:18px;font-weight:700}
+#demo{flex:1;min-width:min(100%,190px)}
+#treePreview{border-bottom:1px solid #304155;padding-bottom:12px}
+#reset{margin-top:18px}
+#controls{margin-bottom:8px}
+[hidden]{display:none}
+@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}main{padding:18px 12px}.panel{padding:16px}
+.layout>div{display:contents}#schedule{order:-2}#monitor{order:-1}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>❄ Snow Overlay</h1><p>Настрой снег и декабрьскую сцену для OBS Studio.</p></header>
+<div class="layout">
+ <div>
+  <section class="panel" id="schedule">
+   <label id="treeHeading" for="tree">Ёлка и эльфы <input type="checkbox" id="tree" checked></label>
+   <p class="note">21–22 декабря эльфы собирают ёлку за ширмой, 23–25-го наряжают её, а 28–31-го приносят подарки.</p>
+   <p class="row">Активность эльфов <strong>МСК+2</strong></p>
+   <div class="times">
+    <label>Начало<input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
+    <label>Конец<input type="time" id="treeEnd" required value="14:00" aria-describedby="timeError"></label>
+   </div>
+   <p id="timeError" role="alert"></p>
+   <p class="note">Вне этих часов и 26–27 декабря ёлка остаётся в кадре без эльфов. Время указано для Екатеринбурга (UTC+5).</p>
+  </section>
+  <section class="panel">
+   <h2>Настройки снега</h2>
+   <div id="controls"></div>
+   <label>Маленькие снеговики <input type="checkbox" id="snowmen"></label>
+   <label for="snowmanStyle" class="note">Стилизация снеговиков</label>
+   <select id="snowmanStyle">
+    <option value="standard">Стандарт</option><option value="valorant">Valorant — агенты</option>
+    <option value="dota">Dota 2 — герои</option><option value="random">Рандом — все три стиля</option>
+   </select>
+   <p id="heroRoster" class="note" aria-live="polite"></p>
+   <p class="note">Снеговики появляются, покрываются снегом и рассыпаются в сугробы.</p>
+   <button class="secondary" id="reset">Сбросить настройки</button>
+  </section>
+ </div>
+ <div>
+  <section class="panel" id="monitor">
+   <div class="toolbar">
+    <h2>Предпросмотр</h2>
+    <select id="background" aria-label="Фон предпросмотра">
+     <option value="">Тёмный фон</option><option value="light">Светлый фон</option>
+     <option value="check">Шахматный фон</option>
+    </select>
+   </div>
+   <div class="preview" id="preview"><iframe id="frame" title="Анимация оверлея"></iframe></div>
+   <div id="treePreview">
+    <div class="actions">
+     <select id="demo" aria-label="Этап для предпросмотра">
+      <option value="">По текущему времени</option>
+      <option value="21">21 декабря · Сборка</option>
+      <option value="22">22 декабря · Открытие ширмы</option>
+      <option value="23">23 декабря · Игрушки</option>
+      <option value="24">24 декабря · Гирлянда</option>
+      <option value="25">25 декабря · Звезда</option>
+      <option value="26">26–27 декабря · Готовая ёлка</option>
+      <option value="28">28 декабря · Первые подарки</option>
+      <option value="29">29 декабря · Подарки</option>
+      <option value="30">30 декабря · Подарки</option>
+      <option value="31">31 декабря · Последний подарок</option>
+     </select>
+     <button id="play">Проверить ёлку</button>
+     <button id="zoom" class="secondary" aria-pressed="false">Приблизить</button>
+    </div>
+    <p id="hint" class="note" aria-live="polite"></p>
+   </div>
+   <div class="actions">
+    <button class="secondary" id="gust">Проверить порыв ветра</button>
+    <button class="secondary" id="manTest" disabled>Проверить снеговика</button>
+   </div>
+   <p class="note">Фон, увеличение и выбранная дата действуют только здесь. В OBS фон прозрачный.</p>
+  </section>
+  <section class="panel">
+   <h2>Ссылка для OBS</h2>
+   <input id="url" type="text" readonly aria-label="Ссылка на оверлей">
+   <div class="actions">
+    <button id="copy">Копировать ссылку</button>
+    <button class="secondary" id="open">Открыть оверлей</button>
+   </div>
+   <div id="status" role="status"></div>
+   <p class="note">В OBS добавь источник «Браузер», вставь ссылку в поле URL, укажи разрешение холста и размести источник поверх игры. После изменения настроек скопируй новую ссылку в OBS.</p>
+   <p class="note"><a href="https://github.com/p0lack04/obs_snow_overlay">Исходный код и инструкция на GitHub</a></p>
+  </section>
+ </div>
+</div>
+</main>
+<script>
+const fields = [
+ ['density','Плотность снега',.1,3,.1,1,'×'], ['maxHeight','Высота сугробов',1,20,1,5,'%'],
+ ['windEvery','Интервал ветра',8,300,1,30,' сек.'], ['windDuration','Длительность ветра',2,15,1,5,' сек.'],
+ ['windPower','Сила ветра',.25,2,.05,1,'×'], ['opacity','Прозрачность снежинок',.1,1,.05,1,'×']
+];
+const roster = {
+ standard:'Классический снеговик',valorant:'Clove, Hush, Chamber, Jett, Sage, Omen, Killjoy, Viper, Reyna',
+ dota:'Pudge, Hoodwink, Windranger, Drow Ranger, Shadow Fiend, Invoker',
+ random:'Классика + 9 агентов Valorant + 6 героев Dota 2'
+};
+const $ = id => document.getElementById(id);
+const frame=$('frame'), url=$('url'), start=$('treeStart'), end=$('treeEnd'), demo=$('demo');
+const params = new URLSearchParams(location.search);
+let timer;
+for (const [key,name,min,max,step,def] of fields) {
+ const label=document.createElement('label');
+ label.htmlFor=key; label.textContent=name;
+ const out=document.createElement('output');
+ out.id=key+'Value'; label.append(out);
+ const input=document.createElement('input');
+ Object.assign(input,{type:'range',id:key,min,max,step,value:def});
+ const saved=params.get(key);
+ if(saved?.trim() && Number.isFinite(+saved)) input.value=Math.max(min,Math.min(max,+saved));
+ input.addEventListener('input',refresh);
+ $('controls').append(label,input);
+}
+$('snowmen').checked=params.get('snowmen')==='1';
+$('tree').checked=params.get('tree')!=='0';
+if(Object.hasOwn(roster,params.get('snowmanStyle'))) $('snowmanStyle').value=params.get('snowmanStyle');
+for (const field of [start,end]) {
+ const value=params.get(field.id);
+ if (/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) field.value=value;
+ field.addEventListener('input',refresh);
+}
+for (const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListener('change',refresh);
+
+function link() {
+ const u=new URL('obs_snow_soft.html',location.href);
+ for(const [key] of fields) u.searchParams.set(key,$(key).value);
+ for(const key of ['snowmen','tree']) u.searchParams.set(key,$(key).checked?'1':'0');
+ u.searchParams.set('snowmanStyle',$('snowmanStyle').value);
+ if($('tree').checked) {
+  u.searchParams.set('treeStart',start.value);
+  u.searchParams.set('treeEnd',end.value);
+ }
+ return u;
+}
+function zoom(on) {
+ $('preview').classList.toggle('zoom',on);
+ $('zoom').setAttribute('aria-pressed',String(on));
+ $('zoom').textContent=on?'Весь кадр':'Приблизить';
+}
+function refresh() {
+ clearTimeout(timer);
+ const tree=$('tree').checked;
+ $('treePreview').hidden=!tree;
+ start.disabled=end.disabled=!tree;
+ if (!tree) {demo.value='';zoom(false);}
+ $('heroRoster').textContent=roster[$('snowmanStyle').value];
+ $('snowmanStyle').disabled=$('manTest').disabled=!$('snowmen').checked;
+ for(const [key,,,,,,unit] of fields) $(key+'Value').textContent=$(key).value+unit;
+ $('status').textContent='';
+ const invalid=tree && (!start.value || !end.value || start.value>=end.value);
+ $('timeError').textContent=invalid?'Укажи начало и конец в пределах одних суток. Конец должен быть позже начала.':'';
+ $('open').disabled=$('copy').disabled=$('play').disabled=demo.disabled=invalid;
+ if(invalid) {url.value='';return;}
+ const preview=link();
+ url.value=preview.href;
+ if(demo.value) preview.searchParams.set('demo',demo.value);
+ $('play').textContent=demo.value?'Повторить':'Проверить ёлку';
+ $('hint').textContent=demo.value?
+  'Демонстрация этапа. Для возврата выбери «По текущему времени».' :
+  'В эфире ёлка видна с 21 по 31 декабря по МСК+2. Выбери дату для проверки.';
+ timer=setTimeout(()=>{if(frame.src!==preview.href) frame.src=preview.href;},150);
+}
+$('play').onclick=()=>{
+ if(!demo.value) {demo.value='25';zoom(true);refresh();}
+ else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);frame.src=u.href;}
+};
+$('zoom').onclick=()=>zoom(!$('preview').classList.contains('zoom'));
+$('reset').onclick=()=>{
+ for(const [key,,,,,def] of fields) $(key).value=def;
+ $('snowmen').checked=false; $('snowmanStyle').value='standard';
+ $('tree').checked=true; start.value=start.defaultValue; end.value=end.defaultValue;
+ demo.value=''; zoom(false); refresh();
+};
+$('background').onchange=()=>{
+ for(const c of ['light','check']) $('preview').classList.toggle(c,$('background').value===c);
+};
+function signal(type) {
+ frame.contentWindow.postMessage({type},location.protocol==='file:'?'*':location.origin);
+}
+$('gust').onclick=()=>signal('snow-preview-gust');
+$('manTest').onclick=()=>signal('snow-preview-man');
+$('copy').onclick=async()=>{
+ try {await navigator.clipboard.writeText(url.value);$('status').textContent='Ссылка скопирована!';}
+ catch {url.select();$('status').textContent='Нажми Ctrl+C или Cmd+C, чтобы скопировать ссылку.';}
+};
+$('open').onclick=()=>window.open(url.value,'_blank','noopener,noreferrer');
+refresh();
+</script>
+</body>
+</html>

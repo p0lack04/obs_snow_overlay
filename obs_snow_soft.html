@@ -4,11 +4,15 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 </style></head><body><canvas id="snow"></canvas><script>
 'use strict';
 // Настройки (размеры адаптируются к разрешению OBS).
-const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1,snowmen:0,snowmanStyle:'standard'};
+const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1,snowmen:0,snowmanStyle:'standard',
+ tree:1,treeStart:'09:00',treeEnd:'14:00' // МСК+2 (UTC+05:00)
+};
 // Необязательные параметры URL: ?density=1.5&windEvery=45&maxHeight=7
 const p=new URLSearchParams(location.search);
 for(const [k,min,max] of [['density',.1,3],['maxHeight',1,20],['windEvery',8,300],['windDuration',2,15],['windPower',.25,2],['opacity',.1,1]]){const v=p.get(k);if(v!==null&&v.trim()!==''&&Number.isFinite(+v))settings[k]=Math.max(min,Math.min(max,+v));}
 if(p.has('snowmen'))settings.snowmen=p.get('snowmen')==='1'?1:0;
+if (['0','1'].includes(p.get('tree'))) settings.tree = Number(p.get('tree'));
+for (const key of ['treeStart','treeEnd']) if(p.has(key)) settings[key] = p.get(key);
 const styles=['standard','valorant','dota'];
 if(['standard','valorant','dota','random'].includes(p.get('snowmanStyle')))settings.snowmanStyle=p.get('snowmanStyle');
 if(!['standard','valorant','dota','random'].includes(settings.snowmanStyle))settings.snowmanStyle='standard';
@@ -27,10 +31,541 @@ if(e>0){for(let i=0;i<n;i++){const old=bank[i];bank[i]=Math.max(0,old-(cap*.48+o
 smoothTime+=dt;if(smoothTime>.075){smoothTime=0;for(let i=0;i<n;i++)scratch[i]=bank[i]*.78+(bank[Math.max(0,i-1)]+bank[Math.min(n-1,i+1)])*.11;[bank,scratch]=[scratch,bank];}
 for(let i=spray.length-1;i>=0;i--){const f=spray[i];f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx+=wind*85*S*dt;f.vy+=35*S*dt;if(f.life<=0||f.x<-30*S||f.x>W+30*S||f.y>H+20*S)spray.splice(i,1);}}
 
+// Декабрьская сцена. Календарь использует абсолютное время, а не возраст источника OBS.
+function winterSchedule(start, end) {
+ const valid = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+ if (!valid(start) || !valid(end) || start >= end) [start, end] = ['09:00', '14:00'];
+ const seconds = value => Number(value.slice(0, 2)) * 3600 + Number(value.slice(3)) * 60;
+ const from = seconds(start), duration = seconds(end) - from;
+ const offset = 5 * 3600; // МСК+2 (UTC+05:00)
+ const tier = index => ({kind:'tier', index});
+ const lights = (y, width) => ({kind:'lights', y, width});
+ const ball = (x, y, color) => ({kind:'ball', x, y, color});
+ const gift = (x, y, w, h, color) => ({kind:'gift', x, y, w, h, color});
+ // Координаты в системе ёлки. У коробок y — основание, у шаров — центр.
+ const plan = {
+  21: [{kind:'stand'}, tier(0), tier(1), tier(2)],
+  22: [tier(3), tier(4), tier(5), {kind:'reveal'}],
+  23: [ball(-74,-66,0), ball(60,-55,1), ball(-10,-50,2), lights(-89,87),
+       ball(36,-104,0), ball(-46,-100,1), ball(20,-68,3)],
+  24: [lights(-134,74), ball(59,-139,2), ball(-20,-129,0), ball(-50,-166,3),
+       lights(-174,57), ball(18,-151,1), ball(-14,-181,2)],
+  25: [ball(40,-188,0), ball(-29,-208,1), lights(-218,39), ball(13,-212,3),
+       ball(-7,-238,0), ball(18,-247,2), {kind:'star', x:0, y:-293}],
+  28: [gift(-61,1,34,27,0), gift(61,1,33,26,1), gift(1,4,36,31,3)],
+  29: [gift(-27,4,26,23,2), gift(32,5,24,21,0), gift(91,5,23,17,3)],
+  30: [gift(-91,5,22,18,1), gift(61,-25,24,19,2), gift(-61,-26,21,17,3)],
+  31: [gift(1,-27,24,20,0), gift(-43,11,21,15,1), gift(46,12,22,16,2)]
+ };
+ const days = {};
+ // Первый результат вскоре после старта, последний — к 13:00 при 09:00–14:00.
+ // Сжимаем хореографию и для очень коротких пользовательских интервалов.
+ for (const [day, jobs] of Object.entries(plan)) {
+  const first = Math.min(12, duration * .16);
+  const step = (duration * .8 - first) / (jobs.length - 1);
+  const lead = Math.min(12, step * .58, first);
+  days[day] = jobs.map((job, i) => ({...job, day:+day, at:first + i * step, lead}));
+ }
+ const all = Object.values(days).flat();
+ function at(ms) {
+  const local = new Date(ms + offset * 1000), day = local.getUTCDate();
+  if (local.getUTCMonth() !== 11 || day < 21 || day > 31) return null;
+  const elapsed = local.getUTCHours()*3600 + local.getUTCMinutes()*60 +
+                  local.getUTCSeconds() + local.getUTCMilliseconds()/1000 - from;
+  const active = !!days[day] && elapsed >= 0 && elapsed < duration;
+  const done = all.filter(job => job.day < day || (job.day === day && job.at <= elapsed));
+  const result = {day, elapsed, active, done};
+  if (!active) return result;
+  // Между установками эльфы расправляют ветви, полируют шары и носят посылки.
+  // Целое число проходов между событиями исключает скачки при смене задания.
+  let previous = 0, next = duration;
+  for (const job of days[day]) {
+   const begin = job.at - job.lead, finish = job.at + job.lead * .5;
+   if (elapsed < begin) { next = begin; break; }
+   if (elapsed < finish) {
+    return {...result, job, u:(elapsed - begin) / (finish - begin)};
+   }
+   previous = finish;
+  }
+  const span = next - previous;
+  const phase = (elapsed - previous) / span * Math.max(1, Math.round(span / 22));
+  return {...result, cycle:Math.floor(phase), u:phase % 1};
+ }
+ // Демо разрешено только внутри предпросмотра, без подмены системных часов.
+ function demoStart(day) {
+  const jobs = days[day];
+  const job = jobs && jobs[({21:2,22:3,23:4,24:4,25:6})[day] ?? 2];
+  return (Date.UTC(2026, 11, day) + (from - offset + (job ? job.at - job.lead : 0)) * 1000);
+ }
+ return {at, demoStart};
+}
+
+function createWinterScene() {
+ const schedule = winterSchedule(settings.treeStart, settings.treeEnd);
+ const demo = window.parent !== window ? Number(p.get('demo')) : 0;
+ const preview = demo >= 21 && demo <= 31 && Number.isInteger(demo);
+ const epoch = preview ? schedule.demoStart(demo) : 0;
+ const started = performance.now();
+ const layer = document.createElement('canvas'), base = document.createElement('canvas');
+ let g = layer.getContext('2d');
+ const right = 155, left = 185, above = 365, below = 26;
+ const scale = () => Math.min(H/820, W/660);
+ const ink = '#122036', ice = '#edffff', gold = '#ffdb77';
+ const palettes = [
+  ['#ff5362','#ac2044','#ffd983'], ['#20e1cf','#007e96','#fff2c6'],
+  ['#ffbf35','#de661a','#fffbdb'], ['#a88aff','#54399e','#86fff3']
+ ];
+ const mix = (a,b,t) => a+(b-a)*t;
+ function ease(u,a=0,b=1) {
+  const r = clamp((u-a)/(b-a),0,1);
+  return r*r*(3-2*r);
+ }
+ const paths = new Map();
+ function path(d,fill,stroke,width=1) {
+  if (!paths.has(d)) paths.set(d,new Path2D(d));
+  const p = paths.get(d);
+  if (fill) {g.fillStyle=fill; g.fill(p);}
+  if (stroke) {g.strokeStyle=stroke; g.lineWidth=width; g.stroke(p);}
+ }
+ function line(x,y,x2,y2,c,w) {
+  g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x,y); g.lineTo(x2,y2); g.stroke();
+ }
+ function oval(x,y,rx,ry,c) {
+  g.fillStyle=c; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,Math.PI*2); g.fill();
+ }
+ function dot(x,y,r,c) {oval(x,y,r,r,c);}
+ function grad(y,end,...colors) {
+  const fill = g.createLinearGradient(0,y,0,end);
+  colors.forEach((c,i) => fill.addColorStop(i/(colors.length-1),c));
+  return fill;
+ }
+ function glow(x,y,r,color) {
+  const fill = g.createRadialGradient(x,y,0,x,y,r);
+  fill.addColorStop(0,color); fill.addColorStop(1,color.slice(0,7)+'00');
+  dot(x,y,r,fill);
+ }
+ function spark(x,y,r,c) {
+  g.save(); g.translate(x,y); g.scale(r,r);
+  path('M0 -1 Q.06 -.1 .74 0 Q.06 .09 0 1 Q-.06 .09 -.74 0 Q-.06 -.1 0 -1',c);
+  g.restore();
+ }
+ function burst(x,y,t,color=gold) {
+  if (t<=0 || t>=1) return;
+  for (let j=0;j<10;j++) {
+   const a=j*2.4, r=(10+24*(j%3)/2)*Math.sqrt(t);
+   spark(x+r*Math.sin(a),y+r*Math.cos(a)-t*7, (3+j%4)*Math.sin(Math.PI*t), j%2?ice:color);
+  }
+ }
+ function drift() {
+  path('M-174 26 Q-161 21 -154 14 Q-144 5 -118 6 Q-92 -9 -60 -5 Q-17 -21 27 -12 Q56 -11 78 -6 Q121 -11 143 10 L155 12 L155 26Z',grad(-10,26,'#d7f6ff','#b6d6ee','#f7fbff'));
+  path('M-174 26 Q-147 5 -110 15 Q-95 9 -67 10 L-19 13 Q24 17 58 11 Q88 5 113 12 Q141 5 155 17 L155 26Z',grad(7,26,'#f2fcff','#ffffff'));
+  oval(-2,3,111,8,'#669ac759');
+  for(const [x,y] of [[-141,11],[-109,21],[114,16],[85,19],[-72,14]]) spark(x,y,3,'#fff');
+ }
+ // Ярусы снизу вверх, от заснеженных лап к макушке.
+ const tiers = [[-152,111,123],[-183,95,113],[-213,80,103],[-240,64,92],[-264,47,82],[-289,30,72]];
+ function bough(index) {
+  const [y,w,h] = tiers[index];
+  g.save(); g.translate(0,y); g.scale((index%2?-1:1)*w/100,h/100);
+  path('M0 0 Q-13 30 -43 43 L-35 45 Q-57 67 -79 64 L-71 70 Q-85 81 -100 79 Q-91 93 -73 90 L-78 94 Q-56 99 -39 89 L-42 96 Q-21 98 -9 91 L-4 100 Q20 99 32 91 Q42 97 64 96 L59 91 Q80 96 94 87 L85 84 L100 81 Q78 74 68 64 L77 62 Q49 55 38 44 L45 40 Q18 28 0 0Z',
+       grad(0,100,'#39c2a6','#08786d','#064453','#072b42'),'#0b3042',1.8);
+  path('M0 4 Q-23 42 -60 59 L-43 57 Q-59 74 -96 80 Q-69 84 -57 77 L-64 86 Q-39 84 -19 61 L-21 74 L4 42 L42 66 L29 46 L57 56Z',grad(20,88,'#77efd2','#20a388','#0a776a'));
+  path('M9 35 Q35 67 83 77 L63 77 L79 85 Q46 84 32 74 L45 86 Q21 83 10 69 L13 77 L-8 88 L-2 69 L-29 86 L-15 62Z','#0d645f');
+  path('M-68 86 L-41 67 L-48 80 L-24 63 L-28 79 L-8 60 L-10 75 L0 68 Q-3 81 -39 89 L-36 83Z','#109681');
+  path('M29 64 L39 75 L57 79 L44 71 L52 70 L34 62 L32 57 L12 49Z','#25a38a');
+  // Неровные снежные шапки и ледяная кромка.
+  path('M-98 77 Q-90 72 -78 70 Q-67 58 -54 61 Q-37 60 -27 52 Q-31 63 -48 68 Q-59 69 -61 75 Q-66 81 -75 79 Q-84 87 -91 82 Q-101 84 -98 77Z',grad(56,83,'#fcffff','#d8f6ff','#91c6e8'));
+  path('M17 53 Q28 59 42 57 Q59 58 66 66 Q79 65 86 74 Q103 75 98 82 Q93 87 81 81 Q72 83 61 74 Q58 69 47 69 Q36 68 29 62Z',grad(57,86,'#fff','#d9f6fc','#80bbdc'));
+  path('M-33 83 Q-16 80 -5 72 Q5 69 15 75 Q23 81 34 80 Q32 88 17 85 Q10 91 0 86 Q-14 92 -22 88Z',grad(72,90,'#fff','#cceaf6','#90badb'));
+  if(index===5) path('M0 0 Q-10 26 -41 41 Q-36 49 -20 42 Q-4 39 5 29 Q20 43 41 41 Q12 25 0 0Z',ice);
+  g.restore();
+ }
+ function pine(done) {
+  if (!done.some(j=>j.kind==='stand')) return;
+  line(0,-8,0,-98,'#513139',16); line(-4,-9,-4,-92,'#ad6245',5);
+  path('M-28 -27 L-22 -4 Q0 3 22 -4 L28 -27Z',grad(-27,0,'#2d5366','#112e46'),ink,2);
+  path('M-30 -30 H30 V-23 Q0 -19 -30 -23Z M-24 -9 Q0 -4 24 -9 V-5 Q0 0 -24 -5Z',gold);
+  for(const job of done) if(job.kind==='tier') bough(job.index);
+ }
+ function bauble(x,y,color,r=8) {
+  const [light,dark] = palettes[color];
+  g.save(); g.translate(x,y); g.scale(r/8,r/8);
+  line(0,-13,0,-8,'#ebc578',1.3);
+  path('M-3 -7 L-2 -10 H2 L3 -7Z',gold);
+  dot(0,0,8.6,'#11273c');
+  const fill = g.createRadialGradient(-3,-4,.4,0,0,8);
+  fill.addColorStop(0,'#fff'); fill.addColorStop(.24,light); fill.addColorStop(.86,dark); fill.addColorStop(1,light);
+  dot(0,0,8,fill);
+  path('M-7 0 Q-1 5 7 -1 Q5 3 0 4 Q-4 4 -7 0','#fff7cbab');
+  dot(-3,-4,1.5,'#fff');
+  g.restore();
+ }
+ function star(x,y,r,t) {
+  glow(x,y,r*2.5,'#ffb82c85');
+  g.save(); g.translate(x,y); g.scale(r,r);
+  path('M0 -1 L.27 -.32 L.97 -.27 L.43 .2 L.6 .85 L0 .48 L-.6 .85 L-.43 .2 L-.97 -.27 L-.27 -.32Z',
+       grad(-1,1,'#fffebe','#ffd547','#ff801c'),'#fff5b4',.07);
+  path('M0 0 V-1 L-.27 -.32 L-.97 -.27Z M0 0 L.43 .2 L.97 -.27Z M0 0 L0 .48 L-.6 .85Z','#fff2a1');
+  path('M0 0 L.27 -.32 L.97 -.27Z M0 0 L.43 .2 L.6 .85Z M0 0 L-.43 .2 L-.6 .85Z','#f78d1b');
+  spark(0,0,.42+.14*Math.sin(2*t),'#fff');
+  g.restore();
+ }
+ function cordY(job,f) {return job.y + 16*(1-f*f) + f*4;}
+ function garland(job,extent,t) {
+  const count = Math.ceil(job.width/13);
+  function trace(color,width) {
+   g.beginPath();
+   for(let i=0;i<=28;i++) {
+    const f=extent*(i/14-1);
+    g.lineTo(job.width*f,cordY(job,f));
+   }
+   g.strokeStyle=color; g.lineWidth=width; g.stroke();
+  }
+  trace('#112a34',3.3); trace('#e4aa52',1.4);
+  for(let i=-count;i<=count;i++) {
+   const f=i/count;
+   if(Math.abs(f)>extent) continue;
+   const x=f*job.width, y=cordY(job,f)+2;
+   const power = .90+.10*Math.sin(t*2.7+i*2+job.y);
+   glow(x,y,16*power,'#ffbb36bb');
+   dot(x,y,3.8*power,'#ffac34'); dot(x,y,2.7*power,'#fffbd9');
+   if(power>.94) spark(x,y,7,ice);
+  }
+ }
+ function parcel(job,x,y) {
+  const [c,d,ribbon] = palettes[job.color], w=job.w, h=job.h;
+  g.save(); g.translate(x,y); g.scale(w/30,h/24);
+  oval(0,0,16,2.4,'#10273f48');
+  path('M-15 -23 H15 V0 H-15Z',grad(-23,0,c,d),ink,1.5);
+  path('M-15 -19 H15 V-15 H-15Z M8 -15 H15 V0 H8Z','#0719402d');
+  path('M-16 -24 H16 V-18 H-16Z',c,ink,1.3);
+  path('M-5 -24 H1 V0 H-5Z',ribbon);
+  path('M-2 -24 Q-15 -26 -12 -31 Q-7 -35 -2 -24 Q6 -35 10 -30 Q11 -24 -2 -24Z',null,ribbon,2.6);
+  dot(-2,-25,2.9,ribbon);
+  spark(5,-11,2.5,'#fff8d8'); spark(-10,-5,2,'#fff8d8');
+  g.restore();
+ }
+ // Подсвеченная ширма. Силуэты рисуем между полотном и складками.
+ function curtain(side,open,front) {
+  g.save(); g.scale(side*(1-open),1); g.translate(117*open/(1-open),0);
+  if (!front) {
+   path('M-1 -290 H117 V-2 Q87 6 54 -3 Q28 5 -1 0Z',
+        grad(-290,0,'#2c1638','#a72b47','#ea7047','#9f2547','#391934'),'#461632',2);
+  } else {
+   for(let i=0;i<5;i++) {
+    const x=i*23;
+    const c=g.createLinearGradient(x,0,x+23,0);
+    c.addColorStop(0,'#300b2e8a'); c.addColorStop(.42,'#e2244426');
+    c.addColorStop(.75,'#ffb07040'); c.addColorStop(1,'#340b3077');
+    g.fillStyle=c; g.fillRect(x,-286,23,284);
+   }
+   line(1,-275,1,-1,'#540c30',3);
+   line(4,-263,4,-4,'#eca257',1.8);
+   line(0,-11,115,-11,'#ebac69',2);
+   for (let i=0;i<4;i++) spark(15+28*i,-21,4,'#ffd583');
+   path('M0 -293 H117 V-257 Q69 -207 0 -282Z',grad(-293,-239,'#ec4f51','#a3193f','#611532'),'#ffd481',3);
+   path('M10 -289 Q56 -240 101 -253 Q48 -263 44 -289 M60 -289 Q96 -260 114 -268 L103 -289Z','#590e3266');
+   line(66,-244,66,-222,gold,1);
+   star(66,-217,8,0);
+   line(95,-251,95,-236,gold,1);
+   dot(95,-233,3.8,gold);
+   line(117,-3,117,-301,'#422139',8); line(116,-4,116,-301,'#e69b4c',3);
+   line(0,-292,117,-292,'#99402e',7); line(0,-293,117,-293,gold,3);
+   dot(117,-302,8,'#903b33'); dot(116,-303,6,gold); dot(114,-305,2,'#fff');
+   path('M108 0 L113 -9 H121 L126 0Z',gold,ink,1.7);
+   path('M0 -302 Q18 -310 35 -304 Q54 -311 77 -303 Q99 -305 109 -294 Q99 -289 86 -291 Q83 -285 77 -291 H45 Q33 -285 28 -291 H0Z',grad(-307,-289,'#fff','#cce6ff'));
+  }
+  g.restore();
+ }
+ function screen(s,open) {
+  for(const side of [-1,1]) curtain(side,open,false);
+  g.save();
+  // Общая маска полотен при раздвигании.
+  g.beginPath();
+  for(const side of [-1,1]) g.rect(117*open*side,-290,117*(1-open)*side,290);
+  g.clip();
+  glow(0,-115,167,'#ffc25288');
+  g.globalAlpha=.6;
+  g.filter='brightness(0.25)';
+  pine(s.done);
+  g.restore();
+  for(const side of [-1,1]) curtain(side,open,true);
+  g.save(); g.globalAlpha=1-open;
+  star(0,-285,15,0);
+  g.restore();
+ }
+ function shadow(s,t) {
+  const installing = s.job?.kind==='tier';
+  const progress = installing ? ease(s.u,.35,2/3) : 0;
+  let x = 70*Math.cos(t*.32);
+  let y = -6-(.5+.5*Math.sin(t*.68))*(s.day===21?92:161);
+  if (installing) {
+   const [top,w,h] = tiers[s.job.index];
+   const level = top + h;
+   const move = progress-ease(s.u,.7,1);
+   x = mix(x,clamp(w*.7,31,86),move);
+   y = mix(y,level+22,move);
+   if (progress>0 && progress<1) {
+    g.save();
+    g.translate(0,mix(-15,level,progress));
+    g.scale(progress,progress); g.translate(0,-level);
+    g.globalAlpha=.5; g.filter='brightness(0.25)';
+    bough(s.job.index);
+    g.restore();
+   }
+   burst(w*.6,level,(s.u-2/3)*5);
+  }
+  g.save(); g.globalAlpha=.55;
+  g.translate(x,y); g.scale(-Math.sign(x)||1,1);
+  path('M-12 -3 Q-19 -14 -9 -24 L-24 -43 L-12 -39 Q-9 -52 1 -52 L-13 -60 Q23 -66 16 -38 L23 -44 L10 -25 L14 -3Z',ink);
+  line(6,-14,21,-24+Math.sin(t*5)*6,ink,7);
+  g.restore();
+ }
+ // Авторские эльфы. Локальный ноль в ступнях, ось X направлена вперёд.
+ function elf(side,x,y,facing,t,walk,lift,reach,crouch,holding) {
+  const mint = side < 0;
+  const [cap,shade,trim,hair,skin,cheek] = mint ?
+   ['#14bdb2','#086581','#7bfff4','#f3f6ff','#ffdbb3','#e5856d'] :
+   ['#ff5159','#a62149','#ffcf59','#41264d','#dd956f','#b24e4e'];
+  const stride = Math.sin(t*10)*walk, bob = Math.sin(t*3)*.65+Math.abs(stride)*2;
+  const eye = Math.sin(1.6*t+side)>.989 ? .28 : 2.9;
+  oval(x,3,18-lift*7,3.5,'#18436b40');
+  g.save(); g.translate(x,y); g.scale(facing,1);
+  // Парящие ботинки и сгибающиеся ноги.
+  for (const d of [-1,1]) {
+   const foot=d*(6+stride*4)-lift*3, up=Math.max(0,d*stride)*4+lift*(d>0?1:6);
+   if(lift>.1) {
+    const flame=lift*(11+3*Math.sin(t*18+d));
+    glow(foot,flame/2-up,14,trim+'99');
+    line(foot,-up,foot-1,flame-up,trim,3); line(foot,-up,foot,flame*.57-up,ice,1.6);
+   }
+   line(d*4,-15-bob+crouch*6,foot,-4-up,ink,7);
+   line(foot-1,-3-up,foot+4,-3-up,ink,6);
+   line(foot-1,-1.7-up,foot+4,-1.7-up,trim,1.4);
+   line(foot-2,-7-up,foot+2,-7-up,shade,2);
+  }
+  g.translate(0,crouch*7-bob);
+  // Шарф, разгрузочный пояс и сегментированная куртка.
+  g.save(); g.translate(-7,-27); g.rotate(.12*Math.sin(5*t)+walk*.24+lift*.48);
+  path('M0 -3 Q-14 -4 -21 9 L-14 8 L-16 13 Q-6 10 2 3Z',cap,ink,1.5);
+  path('M-11 0 L-8 6 L-12 9 L-15 3Z',trim);
+  g.restore();
+  line(7,-24,14,-19+reach*5,ink,7);
+  path('M-11 -26 L-8 -31 H7 L11 -22 L12 -11 L-1 -13 L-12 -10Z',shade,ink,2);
+  path('M-9 -27 L-3 -17 L2 -20 L9 -30Z M-10 -25 L-9 -13 L-4 -15Z',cap);
+  path('M-7 -26 L2 -19 L9 -26 L5 -15 L-3 -16Z',ink);
+  path('M-2 -25 L3 -21 L8 -26 L4 -19 L1 -19Z',trim);
+  line(-9,-14,8,-14,ink,3.8); line(-1,-14,3,-14,gold,2.4);
+  path('M-15 -28 L-10 -33 L12 -32 L8 -26 L0 -24Z',cap,ink,1.6);
+  line(-7,-28,3,-26,trim,1.4);
+  g.save(); g.translate(1,-41); g.rotate(-.08*reach+.046*Math.sin(t*2.7));
+  // Уши, лицо, румянец и глаза с бликами.
+  path('M10 1 L22 -6 Q20 4 11 7 M-10 -1 L-25 -7 Q-22 6 -10 8',skin,ink,1.8);
+  path('M-13 1 L-21 -4 Q-19 2 -12 4Z M14 1 L19 -3 L14 4Z',cheek);
+  dot(-17,5,2.4,gold);
+  path('M-14 -5 Q-17 10 1 13 Q17 13 16 -2 Q13 -16 0 -16Z',skin,ink,1.8);
+  oval(-6,6,3,1.55,cheek); oval(13,5,2,1.25,cheek);
+  for(const dx of [-2,10]) {
+   oval(dx,2,1.95,eye,ink);
+   if(eye>1) dot(dx+.5,.8,.69,'#fff');
+  }
+  path('M3 7 Q5 9 7 6.6',null,'#733747',1.25);
+  path(mint ?
+   'M-16 1 L-18 -9 Q-9 -24 9 -13 L17 -5 L8 -6 L5 -1 L3 -5 L-6 1 L-5 -4 L-12 7 L-14 1Z' :
+   'M-11 8 Q-22 -8 -9 -15 L12 -12 Q19 -9 16 1 L9 -6 L1 -3 L3 -7 L-8 1 L-7 -3Z',
+   hair,ink,1.5);
+  path('M-14 -2 L-9 -6 L-11 1 L-15 5Z',mint?'#80bfd8':'#d8557f');
+  // Остроконечные шапки с бубенцами и защитные очки.
+  path('M-17 -6 Q-25 -21 -33 -14 Q-27 -30 -5 -25 Q13 -24 15 -7Z',cap,ink,1.8);
+  path('M-32 -15 Q-16 -23 -6 -10 L-17 -7 Q-24 -21 -32 -15Z',shade);
+  path('M-23 -22 L-11 -24 L-3 -21 L-12 -21Z',trim);
+  dot(-31,-14+Math.sin(t*4),4.3,ink); dot(-31,-14+Math.sin(t*4),3.4,gold);
+  dot(-32,-15+Math.sin(t*4),1.25,ice);
+  path('M-18 -11 Q-2 -18 15 -11 L17 -5 Q-2 -11 -17 -5Z',mint?'#dbfcff':'#ffe6ca',ink,1.6);
+  if(mint) {
+   path('M-12 -10 L-4 -13 L-8 -7Z',shade);
+   line(-9,-11,-6,-12,trim,1.4);
+  } else {
+   path('M-9 -14 Q2 -19 15 -15 L14 -9 L8 -8 L4 -11 L1 -8 L-6 -8Z','#50507d',ink,2);
+   line(-5,-12,0,-13,'#ffca73',2); line(9,-13,12,-12,'#ffca73',2);
+  }
+  dot(-13,0,5.1,ink); dot(-13,0,3.3,shade); line(-14,1,-12,-1,trim,1.8);
+  g.restore();
+  const handY = holding ? -21 : -18-reach*9;
+  const handX = holding ? 14 : 2+reach*13-stride*5;
+  line(-8,-24,handX-3,handY+2,ink,8);
+  line(-9,-24,handX-4,handY+1,cap,5);
+  dot(handX,handY,4.4,ink); line(handX-2,handY,handX,handY-2,trim,1.7);
+  g.restore();
+  return {x:x+facing*19,y:y-24+crouch*7-bob};
+ }
+ function spruceTip(x,y,side) {
+  g.save(); g.translate(x,y); g.scale(-side,1);
+  line(-16,7,17,-10,'#7e492c',4);
+  path('M-16 -2 L-9 -2 L-9 -11 L-1 -6 L2 -15 L8 -11 L23 -16 L15 -4 L20 -1 L8 0 L12 6 L-3 5 L-7 9Z','#13997a',ink,1.8);
+  path('M-10 -12 L-1 -8 L2 -16 L9 -13 L23 -17 L15 -9 L4 -10 L-3 -4Z',ice);
+  g.restore();
+ }
+ const home = 115;
+ function helper(side,t,u) {
+  const approach = Math.sin(Math.PI*u)**2;
+  const x = side*(home-8*approach);
+  const reach = approach*(.62+.38*Math.sin(t*4));
+  elf(side,x,1,-side,t,0,0,reach,0,0);
+ }
+ function carry(s,side,t,building) {
+  const {job,u} = s;
+  const drop = 2/3;
+  const gift = !building && job;
+  // Промежуточные грузы уносят за ёлку. В назначенные часы коробка
+  // остаётся на переднем плане, в том числе после перезапуска OBS.
+  const target = gift ? job.x : side*(building ? 3 : 38);
+  const approach = ease(u,.09,.63)-ease(u,.73,1);
+  const walk = Math.sin(approach*Math.PI);
+  const x = mix(home*side,target+side*20,approach);
+  const crouch = ease(u,.52,.65)-ease(u,.69,.8);
+  const y = gift ? Math.min(0,job.y+job.h*.5+17)*approach : 0;
+  const facing = u>.73 && u<.98 ? side : -side;
+  const holding = u < drop;
+  const hand = elf(side,x,y,facing,t,walk,ease(-y,0,18),approach,crouch,holding);
+  if (holding) {
+   const size = ease(u,0,.1)*(gift?1:1-ease(u,.54,drop));
+   const place = ease(u,.52,drop);
+   const item = gift || {color:(s.day+(s.cycle||0))%4,w:24,h:19};
+   g.save();
+   g.translate(mix(hand.x,target,place),mix(hand.y,gift?gift.y-gift.h/2:-13,place));
+   g.scale(size,size);
+   if(building) spruceTip(0,0,side);
+   else parcel(item,0,item.h*.5);
+   g.restore();
+  }
+  burst(target,gift?gift.y-gift.h:-18,(u-drop)*6);
+ }
+ function fly(s,side,t,task) {
+  const {u,job} = s;
+  const tying = task.kind==='lights';
+  const hanging = !!job && !tying && u < 2/3;
+  // Оба эльфа растягивают гирлянду от середины к краям.
+  const f = side*ease(u,.32,2/3);
+  const tx = tying ? f*task.width : task.x;
+  const ty = tying ? cordY(task,f) : task.y;
+  const rising = ease(u,.065,tying ? .32 : .60)-ease(u,.735,1);
+  const lift = ease(rising,0,.19);
+  const x = mix(side*home,tx+side*19,rising)+side*15*Math.sin(rising*Math.PI);
+  const y = mix(0,ty+24,rising)+lift*2*Math.sin(t*3);
+  const hand = elf(side,x,y,-side,t,0,lift,rising,0,hanging);
+  if (hanging) {
+   const place = ease(u,.58,2/3);
+   const px=mix(hand.x,tx,place), py=mix(hand.y,ty,place);
+   if(task.kind==='star') star(px,py,21*ease(u,0,.12),t);
+   else bauble(px,py,task.color,8*ease(u,0,.1));
+  }
+  if (tying && u>=.32 && u<2/3 && side===1) garland(task,f,t);
+  if (!job && u>.4 && u<.74) {
+   // Салфетка для полировки уже висящих украшений.
+   const k=ease(u,.4,.6)-ease(u,.69,.74);
+   spark(mix(hand.x,tx,k),mix(hand.y,ty,k),k*(7+3*Math.sin(t*7)),ice);
+  }
+  burst(tx,ty,(u-2/3)*5,side<0?'#62fff7':gold);
+ }
+ function crew(s,t,covered) {
+  const {job,u,cycle=0} = s;
+  if (job?.kind==='reveal') {
+   for(const side of [-1,1]) {
+    const pull = ease(u,.05,.29)-ease(u,.33,2/3);
+    elf(side,side*mix(home,22,pull),-9*Math.sin(Math.PI*ease(u,.68,.94)),
+        -side,t,Math.sin(pull*Math.PI),0,.8,0,false);
+   }
+   burst(0,-242,(u-2/3)*4);
+   return;
+  }
+  if (job?.kind==='lights') {
+   for (const side of [-1,1]) fly(s,side,t,job);
+   return;
+  }
+  const carrying = covered || s.day>=28;
+  const ornaments = carrying ? [] : s.done.filter(j=>j.kind==='ball');
+  const current = job || (ornaments.length ? ornaments[cycle%ornaments.length] : null);
+  // Дальние коробки несут через всю сцену, чтобы было видно доставку.
+  const cross = job?.kind==='gift' && Math.abs(job.x)>65;
+  const side = current?.x ? Math.sign(current.x)*(cross ? -1 : 1) :
+    (cycle+s.day)%2 ? 1 : -1;
+  helper(-side,t,u);
+  if (carrying) carry(s,side,t,covered);
+  else fly(s,side,t,current || {x:side*55,y:-112});
+ }
+ // Кэшируем готовую часть сцены. Каждый кадр меняются только эльфы и блики.
+ function scenery(s,open) {
+  drift();
+  if (open>0) {
+   pine(s.done);
+   for (const j of s.done) if (j.kind==='lights') garland(j,1,0);
+   for (const j of s.done) {
+    if(j.kind==='ball') bauble(j.x,j.y,j.color);
+    if(j.kind==='star') star(j.x,j.y,21,0);
+    if(j.kind==='gift') parcel(j,j.x,j.y);
+   }
+  }
+  if (open<1) screen(s,open);
+ }
+ function prepare(surface,k) {
+  g = surface.getContext('2d');
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,surface.width,surface.height);
+  g.setTransform(k,0,0,k,left*k,above*k);
+  g.lineCap='round'; g.lineJoin='round';
+ }
+ function render(s,k,rebuild) {
+  const opening = s.job?.kind==='reveal';
+  const open = opening ? ease(s.u,.33,2/3) : Number(s.done.some(j=>j.kind==='reveal'));
+  if (rebuild || opening) {
+   prepare(base,k);
+   scenery(s,open);
+  }
+  prepare(layer,k);
+  g.drawImage(base,-left,-above,base.width/k,base.height/k);
+  if (!s.active) return;
+  if (!open) shadow(s,s.elapsed);
+  for(const j of s.done) {
+   if(j.kind!=='lights') continue;
+   const count = Math.ceil(j.width/13);
+   for(let i=-count;i<=count;i++) {
+    const f=i/count, pulse=Math.sin(s.elapsed*2.7+i*2+j.y);
+    if(pulse>.4) spark(j.width*f,cordY(j,f)+2,(pulse-.4)*13,'#ffffe3');
+   }
+  }
+  crew(s,s.elapsed,!open);
+ }
+ let lastRender = -Infinity, visible = false, moving = false, progress = -1;
+ function draw() {
+  const now = preview ? epoch + performance.now() - started : Date.now();
+  const k = scale(), dpr = canvas.width/W;
+  if(!k || !dpr) return;
+  const width = Math.ceil((left+right)*k*dpr), height = Math.ceil((above+below)*k*dpr);
+  const resized = layer.width!==width || layer.height!==height;
+  if((visible && resized) || now < lastRender || now-lastRender >= (moving ? 33 : 250)) {
+   const s = schedule.at(now);
+   const rebuild = resized || !visible || s?.done.length!==progress || now<lastRender;
+   const redraw = rebuild || moving || s?.active;
+   visible = !!s;
+   moving = !!s?.active;
+   lastRender = now;
+   if(visible && redraw) {
+    if(resized) {layer.width=base.width=width; layer.height=base.height=height;}
+    render(s,k*dpr,rebuild);
+    progress = s.job?.kind==='reveal' ? -1 : s.done.length;
+   }
+  }
+  if (visible) ctx.drawImage(layer,W-width/dpr,H-height/dpr,width/dpr,height/dpr);
+ }
+ return {draw, reserved:x=>visible && x*W > W-(left+right+28)*scale()};
+}
+const winter = settings.tree ? createWinterScene() : null;
+
 let snowmen=[],crumbs=[],nextMan=3;
 function spawnMan(){
  if(snowmen.length>=3)return;
- let x;for(let attempt=0;attempt<24;attempt++){const candidate=rand(.08,.92);if(!snowmen.some(m=>Math.abs(m.x-candidate)<.12)){x=candidate;break;}}
+ let x;for(let attempt=0;attempt<24;attempt++){const candidate=rand(.08,.92);if(!winter?.reserved(candidate) && !snowmen.some(m=>Math.abs(m.x-candidate)<.12)){x=candidate;break;}}
  if(x===undefined)return;
  const available=styles.filter(s=>!snowmen.some(m=>m.style===s));
  const style=settings.snowmanStyle==='random'?(available.length?available[Math.floor(Math.random()*available.length)]:styles[Math.floor(Math.random()*3)]):settings.snowmanStyle;
@@ -127,6 +662,7 @@ function dot(f,alpha){ctx.globalAlpha=f.a*alpha*settings.opacity;ctx.beginPath()
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#fffdff';for(const f of flakes)dot(f,1);ctx.globalAlpha=1;
 drawMen();
 const top=Math.max(...bank);if(top>.25*S){ctx.beginPath();ctx.moveTo(0,H+1);ctx.lineTo(0,H-bank[0]);for(let i=1;i<n-1;i++){ctx.quadraticCurveTo(i*step,H-bank[i],(i+.5)*step,H-(bank[i]+bank[i+1])/2);}ctx.lineTo(W,H-bank[n-1]);ctx.lineTo(W,H+1);ctx.closePath();const g=ctx.createLinearGradient(0,H-top,0,H);g.addColorStop(0,'rgba(255,253,255,.98)');g.addColorStop(1,'rgba(245,247,250,.96)');ctx.fillStyle=g;ctx.fill();}
+winter?.draw();
 ctx.fillStyle='#fffdff';for(const f of spray)dot(f,Math.min(1,f.life/(f.max*.5)));ctx.globalAlpha=1;}
 function frame(now){const dt=clamp((now-last)/1000,0,.05);last=now;update(dt);updateMen(dt);draw();requestAnimationFrame(frame);}
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent)return;if(e.data?.type==='snow-preview-gust')nextGust=clock;if(e.data?.type==='snow-preview-man'&&settings.snowmen){if(snowmen.length){const m=snowmen.shift();collapseMan(m);}else spawnMan();}});
