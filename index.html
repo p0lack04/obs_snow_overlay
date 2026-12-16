@@ -50,6 +50,8 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
 #status:empty,#timeError:empty{margin:0}
 #snowmanStyle{width:100%;margin-top:6px}
 #treeHeading{font-size:18px;font-weight:700}
+#treeControls{margin-top:16px}
+#treeControls input{display:block;margin-bottom:0}
 #demo{flex:1;min-width:min(100%,190px)}
 #treePreview{border-bottom:1px solid #304155;padding-bottom:12px}
 #reset{margin-top:18px}
@@ -67,6 +69,7 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
   <section class="panel" id="schedule">
    <label id="treeHeading" for="tree">Ёлка и эльфы <input type="checkbox" id="tree" checked></label>
    <p class="note">21–22 декабря эльфы собирают ёлку за ширмой, 23–25-го наряжают её, а 28–31-го приносят подарки.</p>
+   <div id="treeControls"></div>
    <p class="row">Активность эльфов <strong>МСК+2</strong></p>
    <div class="times">
     <label>Начало<input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
@@ -141,6 +144,7 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
 </main>
 <script>
 const fields = [
+ ['treeSize','Размер ёлки',30,100,1,65,'%'],
  ['density','Плотность снега',.1,3,.1,1,'×'], ['maxHeight','Высота сугробов',1,20,1,5,'%'],
  ['windEvery','Интервал ветра',8,300,1,30,' сек.'], ['windDuration','Длительность ветра',2,15,1,5,' сек.'],
  ['windPower','Сила ветра',.25,2,.05,1,'×'], ['opacity','Прозрачность снежинок',.1,1,.05,1,'×']
@@ -164,7 +168,7 @@ for (const [key,name,min,max,step,def] of fields) {
  const saved=params.get(key);
  if(saved?.trim() && Number.isFinite(+saved)) input.value=Math.max(min,Math.min(max,+saved));
  input.addEventListener('input',refresh);
- $('controls').append(label,input);
+ $(key==='treeSize'?'treeControls':'controls').append(label,input);
 }
 $('snowmen').checked=params.get('snowmen')==='1';
 $('tree').checked=params.get('tree')!=='0';
@@ -196,7 +200,7 @@ function refresh() {
  clearTimeout(timer);
  const tree=$('tree').checked;
  $('treePreview').hidden=!tree;
- start.disabled=end.disabled=!tree;
+ start.disabled=end.disabled=$('treeSize').disabled=!tree;
  if (!tree) {demo.value='';zoom(false);}
  $('heroRoster').textContent=roster[$('snowmanStyle').value];
  $('snowmanStyle').disabled=$('manTest').disabled=!$('snowmen').checked;
@@ -216,7 +220,7 @@ function refresh() {
  timer=setTimeout(()=>{if(frame.src!==preview.href) frame.src=preview.href;},150);
 }
 $('play').onclick=()=>{
- if(!demo.value) {demo.value='25';zoom(true);refresh();}
+ if(!demo.value) {demo.value='25';refresh();}
  else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);frame.src=u.href;}
 };
 $('zoom').onclick=()=>zoom(!$('preview').classList.contains('zoom'));
