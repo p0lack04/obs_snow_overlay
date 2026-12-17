@@ -260,6 +260,8 @@ for (const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListene
 
 function link() {
  const u=new URL('obs_snow_soft.html',location.href);
+ // Новая версия для предпросмотра и OBS, чтобы кеш старого файла не скрывал награды.
+ if(u.protocol!=='file:') u.searchParams.set('v','0d5068ec');
  for(const [key] of fields) u.searchParams.set(key,$(key).value);
  for(const key of ['snowmen','tree']) u.searchParams.set(key,$(key).checked?'1':'0');
  u.searchParams.set('snowmanStyle',$('snowmanStyle').value);
