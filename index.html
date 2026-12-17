@@ -53,6 +53,28 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
 #treeControls{margin-top:16px}
 #treeControls input{display:block;margin-bottom:0}
 #demo{flex:1;min-width:min(100%,190px)}
+#rewards{margin-top:14px;padding-bottom:14px;border-bottom:1px solid #304155}
+#rewards h3{margin:0;font-size:16px}
+#setupToggle{padding:4px 0;background:none;color:#cbbaff;font-size:13px}
+#setupToggle::after{content:'';display:inline-block;margin:0 3px 3px 9px;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#setupToggle[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+.rewardButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.rewardButtons button{display:flex;align-items:center;gap:10px;background:#283b53;border:1px solid #476185;color:#e3f3ff;text-align:left;padding:9px 14px}
+.rewardButtons button:first-child{background:#3a3036;border-color:#785039;color:#ffe0ad}
+.rewardButtons svg{width:39px;height:32px;flex-shrink:0}
+.rewardButtons button::after{content:'';margin-left:auto;border:solid transparent;border-width:6px 0 6px 9px;border-left-color:currentColor}
+#setup{margin-top:12px;padding:14px;background:#111b2b;border-radius:10px;font-size:14px;color:#cad9ea}
+#setup ol{margin:0;padding-left:22px}
+#setup li+li{margin-top:7px}
+#setup strong{color:#edf4ff}
+#setup button{background:#433766;color:#eee8ff}
+#setup textarea{width:100%;margin-top:10px;padding:8px;background:#101722;color:#edf4ff;resize:vertical;border-radius:6px;font:13px monospace}
+#rawStatus:empty{margin:0}
+@media(max-width:560px),(min-width:801px) and (max-width:980px){
+ .rewardButtons{grid-template-columns:1fr;gap:7px}
+ #rewards .row{flex-wrap:wrap;gap:2px 8px}
+ .rewardButtons button{padding:6px 10px}
+}
 #treePreview{border-bottom:1px solid #304155;padding-bottom:12px}
 #reset{margin-top:18px}
 #controls{margin-bottom:8px}
@@ -63,7 +85,7 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
 </head>
 <body>
 <main>
-<header><h1>❄ Snow Overlay</h1><p>Настрой снег и декабрьскую сцену для OBS Studio.</p></header>
+<header><h1>❄ Snow Overlay</h1><p>Снег, декабрьская сцена и награды Twitch для OBS Studio</p></header>
 <div class="layout">
  <div>
   <section class="panel" id="schedule">
@@ -102,6 +124,54 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
     </select>
    </div>
    <div class="preview" id="preview"><iframe id="frame" title="Анимация оверлея"></iframe></div>
+   <div id="rewards">
+    <div class="row">
+     <h3>Баллы канала Twitch</h3>
+     <button id="setupToggle" aria-controls="setup" aria-expanded="false">Как подключить</button>
+    </div>
+    <div class="rewardButtons">
+     <button data-effect="burgers" disabled>
+      <svg viewBox="0 0 40 34" aria-hidden="true" stroke="#351f2a" stroke-width="1.5" stroke-linejoin="round">
+       <path fill="#f79528" d="M4 23H36Q37 32 29 32H11Q3 32 4 23Z"/>
+       <rect fill="#884126" x="2" y="18" width="36" height="9" rx="4"/>
+       <path fill="#ffdb33" d="M3 16H37V20L26 25L19 21L11 22L3 20Z"/>
+       <rect x="3" y="11" width="34" height="7" rx="3" fill="#ff5547"/>
+       <path fill="#a2d850" d="M4 10Q-2 17 6 16T14 16T22 16T30 16T36 10Z"/>
+       <path fill="#ffb747" d="M3 12C3 -2 37 -2 37 12Q20 14 3 12Z"/>
+       <path stroke="#fff9cd" stroke-linecap="round" stroke-width="2" d="M11 8l2 -1M19 5l1 1M26 8l2 1"/>
+      </svg>
+      Дождь из чизбургеров
+     </button>
+     <button data-effect="seal" disabled>
+      <svg viewBox="0 0 44 34" aria-hidden="true" stroke="#13253b" stroke-width="1.4" stroke-linejoin="round">
+       <path fill="#b9d9ef" d="M10 15C3 6 -1 9 4 15Q-2 22 10 18Z"/>
+       <path fill="#ebf8ff" d="M8 15C14 17 20 7 31 12L33 24Q17 30 8 18Z"/>
+       <path fill="#fa425a" d="M26 14Q16 3 11 5L13 8L11 10Q18 8 24 17L26 24L31 23Z"/>
+       <circle cx="33" cy="15" r="10" fill="#fff"/>
+       <path d="M29 14v1M38 14v1M33 17h2" stroke-width="2" stroke-linecap="round"/>
+       <path d="M31 19q3 3 6 0" fill="none"/>
+       <path fill="#b9d9ef" d="M19 20Q8 31 22 26L25 22"/>
+      </svg>
+      Пролетающий тюлень
+     </button>
+    </div>
+    <p class="note">Нажми на эффект, чтобы увидеть его в предпросмотре. Баллы не списываются.</p>
+    <div id="setup" hidden>
+     <ol>
+      <li>Добавь ссылку на оверлей в источник «Браузер» в OBS. Если источник уже есть, обнови его.</li>
+      <li>В OBS включи сервер WebSocket с паролем. В <a href="https://streamer.bot/" target="_blank" rel="noopener noreferrer">Streamer.bot</a> подключи Twitch как <strong>Broadcaster</strong> и OBS через <strong>Stream Apps → OBS</strong>.</li>
+      <li>Создай две награды за баллы канала и задай цены. Для каждой добавь в Streamer.bot отдельное действие с триггером <strong>Twitch → Channel Reward → Reward Redemption</strong>. Укажи конкретную награду.</li>
+      <li>Добавь <strong>OBS → Raw</strong>, вставь команду нужного эффекта и нажми <strong>Test</strong>. Результат появится в OBS.</li>
+     </ol>
+     <div class="actions">
+      <button data-raw="burgers">Копировать JSON · Чизбургеры</button>
+      <button data-raw="seal">Копировать JSON · Тюлень</button>
+     </div>
+     <textarea id="raw" aria-label="Команда для OBS Raw" rows="5" readonly hidden></textarea>
+     <p class="note" role="status" id="rawStatus"></p>
+     <p class="note">Во время эфира оставь Streamer.bot запущенным. <a href="https://github.com/p0lack04/obs_snow_overlay#twitch" target="_blank" rel="noopener noreferrer">Подробная инструкция</a></p>
+    </div>
+   </div>
    <div id="treePreview">
     <div class="actions">
      <select id="demo" aria-label="Этап для предпросмотра">
@@ -156,6 +226,14 @@ const roster = {
 };
 const $ = id => document.getElementById(id);
 const frame=$('frame'), url=$('url'), start=$('treeStart'), end=$('treeEnd'), demo=$('demo');
+const rewardTests=document.querySelectorAll('[data-effect]');
+function setPreviewSource(src) {
+ for(const button of rewardTests) button.disabled=true;
+ frame.src=src;
+}
+frame.addEventListener('load',()=>{
+ if(frame.src) for(const button of rewardTests) button.disabled=false;
+});
 const params = new URLSearchParams(location.search);
 let timer;
 for (const [key,name,min,max,step,def] of fields) {
@@ -217,11 +295,11 @@ function refresh() {
  $('hint').textContent=demo.value?
   'Демонстрация этапа. Для возврата выбери «По текущему времени».' :
   'В эфире ёлка видна с 21 по 31 декабря по МСК+2. Выбери дату для проверки.';
- timer=setTimeout(()=>{if(frame.src!==preview.href) frame.src=preview.href;},150);
+ timer=setTimeout(()=>{if(frame.src!==preview.href) setPreviewSource(preview.href);},150);
 }
 $('play').onclick=()=>{
  if(!demo.value) {demo.value='25';refresh();}
- else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);frame.src=u.href;}
+ else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);setPreviewSource(u.href);}
 };
 $('zoom').onclick=()=>zoom(!$('preview').classList.contains('zoom'));
 $('reset').onclick=()=>{
@@ -233,8 +311,44 @@ $('reset').onclick=()=>{
 $('background').onchange=()=>{
  for(const c of ['light','check']) $('preview').classList.toggle(c,$('background').value===c);
 };
-function signal(type) {
- frame.contentWindow.postMessage({type},location.protocol==='file:'?'*':location.origin);
+function signal(type,effect) {
+ frame.contentWindow.postMessage({type,effect},location.protocol==='file:'?'*':location.origin);
+}
+for(const button of rewardTests) {
+ button.onclick=()=>{
+  zoom(false);
+  if($('preview').getBoundingClientRect().top<0) $('preview').scrollIntoView({block:'nearest'});
+  signal('snow-preview-reward',button.dataset.effect);
+ };
+}
+$('setupToggle').onclick=()=>{
+ $('setup').hidden=!$('setup').hidden;
+ $('setupToggle').setAttribute('aria-expanded',String(!$('setup').hidden));
+};
+function obsRaw(effect) {
+ return JSON.stringify({
+  requestType:'CallVendorRequest',
+  requestData:{
+   vendorName:'obs-browser', requestType:'emit_event',
+   requestData:{event_name:'obs-snow-reward',event_data:{effect}}
+  }
+ },null,2);
+}
+for(const button of document.querySelectorAll('[data-raw]')) {
+ button.onclick=async()=>{
+  const command=obsRaw(button.dataset.raw);
+  const raw=$('raw');
+  raw.hidden=true;
+  try {
+   await navigator.clipboard.writeText(command);
+   $('rawStatus').textContent='Команда скопирована. Вставь её в OBS → Raw в Streamer.bot.';
+  } catch {
+   raw.value=command;
+   raw.hidden=false;
+   raw.select();
+   $('rawStatus').textContent='Скопируй выделенную команду с помощью Ctrl+C или Cmd+C.';
+  }
+ };
 }
 $('gust').onclick=()=>signal('snow-preview-gust');
 $('manTest').onclick=()=>signal('snow-preview-man');
