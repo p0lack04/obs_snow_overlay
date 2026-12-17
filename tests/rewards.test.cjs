@@ -7,10 +7,6 @@ const vm = require('node:vm');
 const script = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')
   .split('<script>')[1].split('</script>')[0];
 const overlay = script('obs_snow_soft.html');
-const builder = script('index.html');
-const generator = builder.match(/function obsRaw\(effect\) \{[\s\S]*?\n\}/)[0];
-const obsRaw = vm.runInNewContext(generator + '\nobsRaw');
-
 function scene({preview=false, file=false}={}) {
   const events = {};
   let now=0, depth=0, images=0, shapes=0;
@@ -34,15 +30,8 @@ function scene({preview=false, file=false}={}) {
   page.parent=preview?{}:page;
   vm.runInContext(overlay,page);
   return {
-    // Используем JSON из конструктора. obs-browser передаёт объект event_data в detail.
     redeem(effect) {
-      const command = JSON.parse(obsRaw(effect));
-      assert.equal(command.requestType,'CallVendorRequest');
-      assert.equal(command.requestData.vendorName,'obs-browser');
-      assert.equal(command.requestData.requestType,'emit_event');
-      const {event_name,event_data} = command.requestData.requestData;
-      assert.deepEqual(event_data,{effect});
-      events[event_name]({detail:event_data});
+      events['obs-snow-reward']({detail:{effect}});
     },
     message(effect, overrides={}) {
       events.message({source:page.parent,origin:file?'null':page.location.origin,
@@ -58,7 +47,7 @@ function scene({preview=false, file=false}={}) {
   };
 }
 
-test('Обе команды OBS Raw работают при выключенной ёлке и завершаются независимо',()=>{
+test('Обе анимации работают при выключенной ёлке и завершаются независимо',()=>{
   const s=scene();
   assert.deepEqual(s.draw(0),[false,false]);
   s.redeem('burgers');

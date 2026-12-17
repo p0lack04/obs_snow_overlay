@@ -1,7 +1,45 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OBS · Soft snow</title><style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent!important;pointer-events:none}canvas{display:block;width:100%;height:100%;background:transparent}
-</style></head><body><canvas id="snow"></canvas><script>
+#twPanel{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(92vw,580px);max-height:92vh;overflow:auto;pointer-events:auto;color:#edf4ff;background:#131d2b;border:1px solid #546783;border-radius:18px;padding:24px;font:18px/1.45 system-ui,sans-serif;box-shadow:0 12px 48px #07132666}
+#twPanel [hidden],#twPanel[hidden]{display:none}
+#twPanel h2{margin:0;font-size:23px}
+#twPanel p{margin:12px 0}
+#twPanel small{color:#c3d2e7}
+#twPanel label{display:block;margin:12px 0}
+#twPanel input,#twPanel select,#twPanel button{border:1px solid #455878;border-radius:8px;font:inherit;color:#edf4ff;background:#243450;padding:9px 12px;box-sizing:border-box}
+#twPanel input,#twPanel select{display:block;width:100%;margin-top:5px}
+#twPanel button{cursor:pointer;font-weight:600}
+#twPanel button:disabled{opacity:.55}
+#twPanel button:focus-visible,#twPanel input:focus-visible,#twPanel select:focus-visible{outline:2px solid #c9abff}
+#twClose{float:right}
+#twPanel #twLogin{background:#ccb7ff;color:#201438}
+#twStatus{color:#91d6ff}
+#twSession{color:#b4edcf}
+</style></head><body><canvas id="snow"></canvas>
+<section id="twPanel" hidden aria-label="Подключение Twitch">
+ <button id="twClose">Закрыть</button>
+ <h2>Баллы канала Twitch</h2>
+ <small>Эта панель видна в кадре. Настрой до эфира.</small>
+ <p id="twStatus" role="status">Загрузка…</p>
+ <div id="twStart">
+  <p>Войди через Twitch в конструкторе и нажми «Скопировать подключение».</p>
+  <label>Зашифрованные данные из конструктора
+   <input id="twData" autocomplete="off" spellcheck="false" type="password" placeholder="Вставь сюда с помощью Ctrl+V">
+  </label>
+  <label>Код из 16 цифр
+   <input id="twPin" inputmode="numeric" autocomplete="off" type="password" placeholder="Введи код с сайта">
+  </label>
+  <button id="twLogin">Подключить</button>
+ </div>
+ <div id="twAccount" hidden>
+  <p id="twSession"></p>
+  <p id="twHint"></p>
+  <button id="twLogout">Отключить Twitch в OBS</button>
+ </div>
+ <p><small>Esc закрывает панель. Для повторного открытия дважды щёлкни по снегу или нажми T.</small></p>
+</section>
+<script>
 'use strict';
 // Настройки (размеры адаптируются к разрешению OBS).
 const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1,snowmen:0,snowmanStyle:'standard',
@@ -898,7 +936,28 @@ function frame(now) {
  }
  requestAnimationFrame(frame);
 }
-// OBS WebSocket → obs-browser → CustomEvent. В iframe работают только команды конструктора.
+// Встроенный предпросмотр никогда не открывает сессию Twitch.
+if(p.get('twitch')==='1' && window.parent===window && location.protocol==='https:') {
+ const panel=document.getElementById('twPanel');
+ const hide=()=>{
+  panel.hidden=true;
+  document.getElementById('twPin').value=document.getElementById('twData').value='';
+ };
+ const show=()=>{panel.hidden=false;};
+ canvas.style.pointerEvents='auto';
+ canvas.addEventListener('dblclick',show);
+ document.getElementById('twClose').onclick=hide;
+ addEventListener('keydown',e=>{
+  if(e.key==='Escape') hide();
+  if(panel.hidden && (e.code==='KeyT' || /^[tе]$/i.test(e.key))) show();
+ });
+ const script=document.createElement('script');
+ script.src='twitch.js?v=d856ff44';
+ script.onload=()=>setupTwitch(triggerReward);
+ script.onerror=()=>{document.getElementById('twStatus').textContent='Не удалось загрузить модуль Twitch. Обнови источник в OBS.';};
+ document.head.append(script);
+}
+// Совместимость с локальными событиями obs-browser.
 addEventListener('obs-snow-reward',e=>{
  if(window.parent===window) triggerReward(e.detail?.effect);
 });

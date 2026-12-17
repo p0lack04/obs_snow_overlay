@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snow Overlay — настройки OBS</title>
 <style>
@@ -67,9 +68,21 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
 #setup ol{margin:0;padding-left:22px}
 #setup li+li{margin-top:7px}
 #setup strong{color:#edf4ff}
-#setup button{background:#433766;color:#eee8ff}
-#setup textarea{width:100%;margin-top:10px;padding:8px;background:#101722;color:#edf4ff;resize:vertical;border-radius:6px;font:13px monospace}
-#rawStatus:empty{margin:0}
+#twitchSwitch{margin:14px 0 0;color:#dccfff;font-weight:600}
+#twitch{accent-color:#c4a4ff}
+#setup ol{margin-top:10px}
+#setup summary{margin-top:10px;color:#cbbaff;cursor:pointer}
+#setup .times{margin-top:12px}
+#setup .times label{min-width:min(100%,190px);overflow:hidden}
+#setup .times select,#setup .times input{width:100%;margin-top:5px;height:40px}
+#setup button{margin-top:9px}
+#setup .actions{margin-top:2px}
+#login,#pack{color:white;background:#7441cf}
+#redirectUrl,#pairCode{display:block;color:#ffdfab;overflow-wrap:anywhere;user-select:all;margin-top:6px}
+#pairCode{font:600 22px monospace}
+#manualPack{width:100%;background:#101b2a;color:#cbd9ee}
+#loginStatus,#packStatus{color:#a7e1ff}
+#loginStatus:empty,#packStatus:empty{margin:0}
 @media(max-width:560px),(min-width:801px) and (max-width:980px){
  .rewardButtons{grid-template-columns:1fr;gap:7px}
  #rewards .row{flex-wrap:wrap;gap:2px 8px}
@@ -127,7 +140,7 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
    <div id="rewards">
     <div class="row">
      <h3>Баллы канала Twitch</h3>
-     <button id="setupToggle" aria-controls="setup" aria-expanded="false">Как подключить</button>
+     <button id="setupToggle" aria-controls="setup" aria-expanded="false">Вход и настройка</button>
     </div>
     <div class="rewardButtons">
      <button data-effect="burgers" disabled>
@@ -156,20 +169,49 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
      </button>
     </div>
     <p class="note">Нажми на эффект, чтобы увидеть его в предпросмотре. Баллы не списываются.</p>
+    <label id="twitchSwitch">Включить награды Twitch в ссылке для OBS <input id="twitch" type="checkbox" aria-controls="setup"></label>
     <div id="setup" hidden>
-     <ol>
-      <li>Добавь ссылку на оверлей в источник «Браузер» в OBS. Если источник уже есть, обнови его.</li>
-      <li>В OBS включи сервер WebSocket с паролем. В <a href="https://streamer.bot/" target="_blank" rel="noopener noreferrer">Streamer.bot</a> подключи Twitch как <strong>Broadcaster</strong> и OBS через <strong>Stream Apps → OBS</strong>.</li>
-      <li>Создай две награды за баллы канала и задай цены. Для каждой добавь в Streamer.bot отдельное действие с триггером <strong>Twitch → Channel Reward → Reward Redemption</strong>. Укажи конкретную награду.</li>
-      <li>Добавь <strong>OBS → Raw</strong>, вставь команду нужного эффекта и нажми <strong>Test</strong>. Результат появится в OBS.</li>
-     </ol>
-     <div class="actions">
-      <button data-raw="burgers">Копировать JSON · Чизбургеры</button>
-      <button data-raw="seal">Копировать JSON · Тюлень</button>
+     <strong>Прямое подключение к Twitch</strong>
+     <div id="loginForm">
+      <p class="note">Войди как владелец канала и выбери награду для каждой анимации. Оверлей запросит только чтение наград.</p>
+      <button id="login" disabled>Войти через Twitch</button>
+      <details>
+       <summary>Настройки приложения Twitch</summary>
+       <p class="note">Для obs_snow_overlay всё заполнено. Если используешь своё приложение, добавь этот OAuth Redirect URL в <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоли Twitch</a>.</p>
+       <code id="redirectUrl">https://p0lack04.github.io/obs_snow_overlay/</code>
+       <div class="times">
+        <label>Client ID<input id="client" type="text" autocomplete="off" spellcheck="false" value="pij0xcqk0fzmlraiaeg6zm5gq70ra8"></label>
+        <label>Тип приложения<select id="clientType"><option value="confidential">Конфиденциально</option><option value="public">Виден всем</option></select></label>
+       </div>
+       <p class="note">Не вводи Client Secret, пароль или токен.</p>
+      </details>
      </div>
-     <textarea id="raw" aria-label="Команда для OBS Raw" rows="5" readonly hidden></textarea>
-     <p class="note" role="status" id="rawStatus"></p>
-     <p class="note">Во время эфира оставь Streamer.bot запущенным. <a href="https://github.com/p0lack04/obs_snow_overlay#twitch" target="_blank" rel="noopener noreferrer">Подробная инструкция</a></p>
+     <p id="loginStatus" role="status" class="note"></p>
+     <div id="bindings" hidden>
+      <div class="times">
+       <label>Дождь из чизбургеров<select id="burgersReward"></select></label>
+       <label>Пролетающий тюлень<select id="sealReward"></select></label>
+      </div>
+      <div class="actions">
+       <button id="reloadRewards" class="secondary">Обновить награды</button>
+       <button id="forgetLogin" class="secondary">Выйти на сайте</button>
+      </div>
+      <ol>
+       <li>Выбери награды канала выше. Их цены задаются в Twitch.</li>
+       <li>Скопируй ссылку для OBS в источник «Браузер». Для уже подключённого источника с параметром twitch=1 этот шаг можно пропустить.</li>
+       <li>Нажми «Скопировать подключение». До эфира открой «Взаимодействовать» в OBS, дважды щёлкни по снегу, вставь данные и введи код с этой страницы.</li>
+      </ol>
+      <button id="copySource">Копировать ссылку для OBS</button>
+      <button id="pack">Скопировать подключение</button>
+      <div id="pairInfo" hidden>
+       <p>Код для OBS на 10 минут</p>
+       <strong id="pairCode"></strong>
+       <p class="note">Вставь данные из буфера обмена в OBS. Код введи отдельно. Не показывай код и панель в эфире.</p>
+       <textarea readonly id="manualPack" hidden aria-label="Зашифрованные данные для OBS"></textarea>
+      </div>
+      <p id="packStatus" class="note" role="status"></p>
+     </div>
+     <p class="note">Окно сайта можно закрыть после подключения. <a href="https://github.com/p0lack04/obs_snow_overlay#twitch" target="_blank" rel="noopener noreferrer">Инструкция по настройке</a></p>
     </div>
    </div>
    <div id="treePreview">
@@ -234,7 +276,48 @@ function setPreviewSource(src) {
 frame.addEventListener('load',()=>{
  if(frame.src) for(const button of rewardTests) button.disabled=false;
 });
-const params = new URLSearchParams(location.search);
+// Убираем ответ OAuth из адресной строки до загрузки предпросмотра.
+const authResponse = (() => {
+ const query=new URLSearchParams(location.search), hash=new URLSearchParams(location.hash.slice(1));
+ if(!query.has('code') && !query.has('error') && !hash.has('access_token') && !hash.has('error')) return null;
+ const result=hash.has('access_token') || hash.has('error') ? hash : query;
+ history.replaceState(null,'',location.pathname+'?twitch=1');
+ try {
+  const pending=JSON.parse(sessionStorage.getItem('snow.oauth'));
+  sessionStorage.removeItem('snow.oauth');
+  const age=Date.now()-pending?.at;
+  if(!pending?.state || pending.state!==result.get('state') || !(age>=0 && age<600000)) return {};
+  return {pending,result};
+ } catch {return {};}
+})();
+const params = new URLSearchParams(authResponse?.pending?.settings || location.search);
+const twitch=$('twitch');
+twitch.disabled=location.protocol!=='https:';
+if(twitch.disabled) {
+ const online=document.createElement('a');
+ online.href='https://p0lack04.github.io/obs_snow_overlay/?twitch=1';
+ online.textContent='Открой онлайн-конструктор для Twitch';
+ $('twitchSwitch').replaceWith(online);
+}
+twitch.checked=!twitch.disabled && (!!authResponse || params.get('twitch')==='1');
+function showSetup(open) {
+ $('setup').hidden=!open;
+ $('setupToggle').setAttribute('aria-expanded',String(open));
+}
+showSetup(twitch.checked);
+if(twitch.disabled) $('setupToggle').hidden=true;
+twitch.onchange=()=>{showSetup(twitch.checked);refresh();};
+if(!twitch.disabled && window.parent===window) {
+ const module=document.createElement('script');
+ module.src='twitch.js?v=d856ff44';
+ module.onload=()=>setupTwitchLogin(authResponse,()=>{
+  twitch.checked=true;
+  refresh();
+  return url.value;
+ });
+ module.onerror=()=>{$('loginStatus').textContent='Не удалось загрузить вход Twitch. Обнови страницу.';};
+ document.head.append(module);
+}
 let timer;
 for (const [key,name,min,max,step,def] of fields) {
  const label=document.createElement('label');
@@ -261,7 +344,7 @@ for (const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListene
 function link() {
  const u=new URL('obs_snow_soft.html',location.href);
  // Новая версия для предпросмотра и OBS, чтобы кеш старого файла не скрывал награды.
- if(u.protocol!=='file:') u.searchParams.set('v','0d5068ec');
+ if(u.protocol!=='file:') u.searchParams.set('v','fbeec1e8');
  for(const [key] of fields) u.searchParams.set(key,$(key).value);
  for(const key of ['snowmen','tree']) u.searchParams.set(key,$(key).checked?'1':'0');
  u.searchParams.set('snowmanStyle',$('snowmanStyle').value);
@@ -291,7 +374,9 @@ function refresh() {
  $('open').disabled=$('copy').disabled=$('play').disabled=demo.disabled=invalid;
  if(invalid) {url.value='';return;}
  const preview=link();
- url.value=preview.href;
+ const source=new URL(preview);
+ if(twitch.checked) source.searchParams.set('twitch','1');
+ url.value=source.href;
  if(demo.value) preview.searchParams.set('demo',demo.value);
  $('play').textContent=demo.value?'Повторить':'Проверить ёлку';
  $('hint').textContent=demo.value?
@@ -308,7 +393,7 @@ $('reset').onclick=()=>{
  for(const [key,,,,,def] of fields) $(key).value=def;
  $('snowmen').checked=false; $('snowmanStyle').value='standard';
  $('tree').checked=true; start.value=start.defaultValue; end.value=end.defaultValue;
- demo.value=''; zoom(false); refresh();
+ twitch.checked=false; showSetup(false); demo.value=''; zoom(false); refresh();
 };
 $('background').onchange=()=>{
  for(const c of ['light','check']) $('preview').classList.toggle(c,$('background').value===c);
@@ -323,35 +408,7 @@ for(const button of rewardTests) {
   signal('snow-preview-reward',button.dataset.effect);
  };
 }
-$('setupToggle').onclick=()=>{
- $('setup').hidden=!$('setup').hidden;
- $('setupToggle').setAttribute('aria-expanded',String(!$('setup').hidden));
-};
-function obsRaw(effect) {
- return JSON.stringify({
-  requestType:'CallVendorRequest',
-  requestData:{
-   vendorName:'obs-browser', requestType:'emit_event',
-   requestData:{event_name:'obs-snow-reward',event_data:{effect}}
-  }
- },null,2);
-}
-for(const button of document.querySelectorAll('[data-raw]')) {
- button.onclick=async()=>{
-  const command=obsRaw(button.dataset.raw);
-  const raw=$('raw');
-  raw.hidden=true;
-  try {
-   await navigator.clipboard.writeText(command);
-   $('rawStatus').textContent='Команда скопирована. Вставь её в OBS → Raw в Streamer.bot.';
-  } catch {
-   raw.value=command;
-   raw.hidden=false;
-   raw.select();
-   $('rawStatus').textContent='Скопируй выделенную команду с помощью Ctrl+C или Cmd+C.';
-  }
- };
-}
+$('setupToggle').onclick=()=>showSetup($('setup').hidden);
 $('gust').onclick=()=>signal('snow-preview-gust');
 $('manTest').onclick=()=>signal('snow-preview-man');
 $('copy').onclick=async()=>{
