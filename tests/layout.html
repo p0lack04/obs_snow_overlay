@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка адаптивной вёрстки Snow Overlay</title>
+<style>
+ body{background:#242d3a;color:white;font:14px system-ui}
+ iframe{display:block;border:0;margin-top:12px}
+ select{font:inherit;margin:0 12px}
+</style>
+</head>
+<body>
+<label>Ширина
+ <select id="size">
+  <option>320</option><option selected>390</option><option>560</option><option>640</option>
+  <option>900</option><option>920</option><option>1024</option><option>1280</option>
+ </select>
+</label>
+<output id="result">Проверка…</output>
+<iframe id="builder" width="390" height="844" inert title="Проверка конструктора"></iframe>
+<script>
+const frame=document.getElementById('builder'),size=document.getElementById('size');
+size.onchange=()=>{frame.width=size.value;};
+frame.onload=()=>{
+ const page=frame.contentDocument, el=id=>page.getElementById(id);
+ const failures=[];
+ // Во вложенном окне авторизация отключена. Проверяем габариты шапки без перехода на Twitch.
+ el('online').hidden=true;
+ el('loginForm').hidden=false;
+ for(const option of size.options) {
+  frame.width=option.value;
+  for(const expanded of [false,true]) {
+   el('treeSection').open=el('manSection').open=expanded;
+   el('bindings').hidden=el('rewardMode').hidden=!expanded;
+   el('loginForm').hidden=expanded;
+   el('account').hidden=!expanded;
+   el('channel').textContent='@example_channel_123456789';
+   const root=page.documentElement;
+   if(root.scrollWidth>root.clientWidth || page.querySelectorAll('#url').length!==1 ||
+      page.querySelectorAll('#copy').length!==1 || !el('url').value ||
+      [...page.querySelectorAll('.effects button, .bar, header .wrap, .linkRow, summary')]
+       .some(node=>node.scrollWidth>node.clientWidth+1)) {
+    failures.push(option.value+(expanded?' (раскрыто)':''));
+   }
+  }
+ }
+ el('treeSection').open=el('manSection').open=false;
+ el('bindings').hidden=el('rewardMode').hidden=el('account').hidden=true;
+ el('loginForm').hidden=false;
+ size.onchange();
+ document.getElementById('result').textContent=failures.length?'Проверить размеры '+failures.join(', '):
+  'Пройдено '+(2*size.options.length)+' проверок';
+};
+frame.src='../index.html';
+</script>
+</body>
+</html>

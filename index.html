@@ -6,145 +6,289 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snow Overlay — настройки OBS</title>
 <style>
+:root {
+ --bg:#0b101a; --card:#141d2b; --line:#283548; --field:#0e1623; --button:#192435;
+ --text:#f1f6ff; --sub:#afbed1; --ice:#83d6ff; --purple:#8751ed;
+}
 *{box-sizing:border-box}
-body{margin:0;background:#101722;color:#edf4ff;font:16px/1.5 system-ui,sans-serif}
-/* Тёмная схема на родителе iframe скрывает прозрачный фон оверлея. */
-input,select,button{color-scheme:dark}
-main{max-width:1180px;margin:auto;padding:28px 20px}
-h1{font-size:clamp(28px,4vw,36px);margin:0}
-header{margin-bottom:20px;display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
-header p{margin:0;font-size:14px}
-p{color:#aabbd0}
-h2{font-size:18px;margin:0 0 16px}
-.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px;align-items:start}
-.panel{background:#192433;border:1px solid #304155;border-radius:16px;padding:20px;min-width:0}
-.panel+.panel{margin-top:16px}
-label,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
-output,a{color:#9edaff}
-output{font-variant-numeric:tabular-nums}
-input{accent-color:#91d6ff}
-input[type=range]{width:100%;margin:7px 0 16px}
-input[type=checkbox]{width:19px;height:19px;cursor:pointer;margin:0}
-input[type=text],input[type=time],select{background:#101b2a;color:#e3efff;border:1px solid #425570;border-radius:8px;padding:9px 10px;font:14px system-ui;max-width:100%}
-input[type=text]{font:13px monospace;width:100%;padding:12px}
-input[type=time]{width:100%;padding:8px 5px;text-align:center;font-variant-numeric:tabular-nums}
-button{background:#9edaff;color:#10243a;font:600 14px system-ui;border:0;border-radius:9px;padding:11px 14px;cursor:pointer}
-:disabled{opacity:.5;cursor:not-allowed}
-button.secondary{background:#304155;color:white}
-button[aria-pressed=true]{color:#10243a;background:#9edaff}
-button:enabled:hover{filter:brightness(1.09)}
-:focus-visible{outline:2px solid #b5e5ff;outline-offset:3px}
-.actions,.toolbar,.times{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-.actions{margin-top:12px}
-.toolbar{justify-content:space-between;margin-bottom:12px}
-.toolbar h2{margin:0}
-.times label{display:block;flex:1;min-width:104px;color:#cad9ea}
-.times input{margin-top:5px}
-.preview{aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at 30% 20%,#415c78,#172538 65%,#0b1321)}
+[hidden]{display:none!important}
+body{
+ margin:0;min-height:100vh;background:radial-gradient(ellipse at 28% 0,#12233880,transparent 58%),var(--bg);
+ color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;letter-spacing:-.7px;font-weight:720}
+h2{font-size:18px;letter-spacing:-.35px;font-weight:650}
+h3{font-size:16px}
+a{color:var(--ice)}
+svg{display:block;flex-shrink:0}
+.icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.row,.title,.tools,.brand,.session{display:flex;align-items:center;gap:10px}
+.row{justify-content:space-between}
+.wrap{width:min(1220px,93%);margin:auto}
+header{border-bottom:1px solid #ffffff13;background:#0d142094}
+header .wrap{min-height:76px}
+.brand .icon{color:var(--ice);width:32px;height:32px;stroke-width:1.5;filter:drop-shadow(0 0 10px #66beff50)}
+.tools{gap:20px}
+.session{gap:0;border-radius:10px;overflow:hidden}
+.session button{background:#7840dc;color:white;border:0;border-radius:0;height:40px}
+.session button+button{border-left:1px solid #ffffff30;width:39px;padding:0}
+.session:focus-within{outline:2px solid #c7b1ff;outline-offset:3px}
+.session .twitch{width:18px;height:18px;fill:currentColor;stroke:none}
+#channel{max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#account button{background:#342659;color:#e5d7ff}
+main{padding:26px 0 42px;display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,29vw,358px);gap:clamp(22px,2.4vw,36px);align-items:start}
+section,aside,.title,.tools{min-width:0}
+.bar{margin-bottom:15px;min-height:36px}
+.card,dialog{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 20px #0000000c}
+/* Не наследуем тёмную цветовую схему в прозрачном iframe. */
+input,select,button,textarea{font:inherit;color:inherit;color-scheme:dark;min-width:0;margin:0}
+input[type=text],input[type=time],select,textarea{
+ width:100%;border:1px solid #344359;border-radius:9px;background:var(--field);padding:9px 10px;
+}
+select{
+ appearance:none;cursor:pointer;padding-right:32px;text-overflow:ellipsis;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23bdcce1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E");
+ background-repeat:no-repeat;background-size:16px;background-position:right 10px center;
+}
+button,.action{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ border:1px solid var(--line);border-radius:10px;padding:0 14px;min-height:38px;
+ background:var(--button);color:#e2ebf8;cursor:pointer;text-decoration:none;
+ font-size:14px;font-weight:570;transition:background .15s,filter .15s,color .15s,border-color .15s;
+}
+.plain{background:transparent;border:0;padding:0;color:var(--sub);min-height:34px;font-weight:500}
+.square{width:36px;min-height:36px;padding:0;flex-shrink:0}
+button:enabled:hover,.action:hover{filter:brightness(1.16);border-color:#516984}
+.plain:hover,summary:hover{color:white}
+button:active:enabled{transform:translateY(1px)}
+:disabled{opacity:.48;cursor:not-allowed}
+:focus-visible,summary:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+#background{height:36px;font-size:13px;border-color:var(--line);background-color:var(--card);padding-block:0}
+.backdrop{position:relative}
+.backdrop .icon{position:absolute;left:11px;top:10px;pointer-events:none;color:var(--sub);width:16px;height:16px}
+#background{padding-left:34px}
+.preview{
+ aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:16px;isolation:isolate;
+ background:radial-gradient(ellipse at 30% 20%,#415c78,#172538 65%,#0b1321);
+}
+.preview:after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #badcff24;pointer-events:none}
+.preview:fullscreen{border-radius:0}
 .preview.light{background:#b9c5d0}
 .preview.check{background:repeating-conic-gradient(#4b5867 0% 25%,#344150 0% 50%) 0 0/24px 24px}
-iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointer-events:none}
+.preview:not(.night) canvas{display:none}
+.preview canvas,iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointer-events:none}
 .preview.zoom iframe{width:205%;height:205%}
-.note,#status,#timeError{font-size:13px;margin:10px 0 0;color:#aabbd0}
-#status{color:#b8e3c9}
-#timeError{color:#ffb6a8}
-#status:empty,#timeError:empty{margin:0}
-#snowmanStyle{width:100%;margin-top:6px}
-#treeHeading{font-size:18px;font-weight:700}
-#treeControls{margin-top:16px}
-#treeControls input{display:block;margin-bottom:0}
-#demo{flex:1;min-width:min(100%,190px)}
-#rewards{margin-top:14px;padding-bottom:14px;border-bottom:1px solid #304155}
-#rewards h3{margin:0;font-size:16px}
-#setupToggle{padding:4px 0;background:none;color:#cbbaff;font-size:13px}
-#setupToggle::after{content:'';display:inline-block;margin:0 3px 3px 9px;width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#setupToggle[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
-.rewardButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
-.rewardButtons button{display:flex;align-items:center;gap:10px;background:#283b53;border:1px solid #476185;color:#e3f3ff;text-align:left;padding:9px 14px}
-.rewardButtons button:first-child{background:#3a3036;border-color:#785039;color:#ffe0ad}
-.rewardButtons svg{width:39px;height:32px;flex-shrink:0}
-.rewardButtons button::after{content:'';margin-left:auto;border:solid transparent;border-width:6px 0 6px 9px;border-left-color:currentColor}
-#setup{margin-top:12px;padding:14px;background:#111b2b;border-radius:10px;font-size:14px;color:#cad9ea}
-#setup ol{margin:0;padding-left:22px}
-#setup li+li{margin-top:7px}
-#setup strong{color:#edf4ff}
-#twitchSwitch{margin:14px 0 0;color:#dccfff;font-weight:600}
-#twitch{accent-color:#c4a4ff}
-#setup ol{margin-top:10px}
-#setup summary{margin-top:10px;color:#cbbaff;cursor:pointer}
-#setup .times{margin-top:12px}
-#setup .times label{min-width:min(100%,190px);overflow:hidden}
-#setup .times select,#setup .times input{width:100%;margin-top:5px;height:40px}
-#setup button{margin-top:9px}
-#setup .actions{margin-top:2px}
-#login,#pack{color:white;background:#7441cf}
-#redirectUrl,#pairCode{display:block;color:#ffdfab;overflow-wrap:anywhere;user-select:all;margin-top:6px}
-#pairCode{font:600 22px monospace}
-#manualPack{width:100%;background:#101b2a;color:#cbd9ee}
-#loginStatus,#packStatus{color:#a7e1ff}
-#loginStatus:empty,#packStatus:empty{margin:0}
-@media(max-width:560px),(min-width:801px) and (max-width:980px){
- .rewardButtons{grid-template-columns:1fr;gap:7px}
- #rewards .row{flex-wrap:wrap;gap:2px 8px}
- .rewardButtons button{padding:6px 10px}
+.effects{margin:14px 0 20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.effects button{background:var(--card);padding:0 11px;min-height:54px;font-size:14px;font-weight:550;gap:7px}
+.effects svg:first-child{width:31px;height:30px}
+.effects .play{width:14px;height:14px;color:#8599b3;margin-left:auto}
+.effects button:enabled:hover{background:#1b2c42}
+.effects button:enabled:hover .play{color:var(--ice)}
+#rewards{padding:19px 21px;scroll-margin:20px}
+#rewards h2{font-size:16px}
+#rewardMode{display:inline-flex;align-items:center;gap:6px;border-radius:30px;color:#d9c6ff;background:#352754;font-size:12px;padding:4px 10px;font-weight:600}
+#rewardMode svg{width:14px;height:14px;fill:currentColor;stroke:none}
+.linkRow{display:flex;gap:10px;margin-top:13px}
+.address{
+ display:flex;align-items:center;flex:1;min-width:0;color:var(--sub);border:1px solid #344359;
+ background:var(--field);border-radius:10px;padding:0 5px 0 13px;gap:10px;min-height:44px;
 }
-#treePreview{border-bottom:1px solid #304155;padding-bottom:12px}
-#reset{margin-top:18px}
-#controls{margin-bottom:8px}
-[hidden]{display:none}
-@media(max-width:800px){.layout{grid-template-columns:minmax(0,1fr);gap:16px}main{padding:18px 12px}.panel{padding:16px}
-.layout>div{display:contents}#schedule{order:-2}#monitor{order:-1}}
+.address:focus-within{border-color:var(--ice)}
+#url{font:13px/1.4 ui-monospace,Consolas,monospace;text-overflow:ellipsis;outline:none;border:0;padding-inline:0;color:#c3d2e7}
+#copy{color:#082137;background:var(--ice);border:0;min-height:44px;font-weight:650;min-width:155px}
+#copy.done{background:#85e2bb}
+#bindings{border-top:1px solid var(--line);margin-top:19px;padding-top:14px}
+#bindings .times{margin:10px 0 16px}
+#pack{background:#7640d7;border-color:transparent;color:#fff;min-height:42px}
+#pairInfo{padding:14px 16px;background:var(--field);border-radius:10px;margin-top:12px;color:#bfccdf}
+#pairCode{display:block;margin:4px 0 8px;letter-spacing:.04em;font:600 clamp(16px,2vw,21px) ui-monospace,monospace;color:#e6d9ff}
+#manualPack{height:5em;margin-top:8px}
+.note{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.note:not(:empty){margin-top:10px}
+#timeError,#loginStatus{color:#ffcbab}
+dialog{max-width:min(420px,92vw);width:100%;padding:22px;color:var(--text)}
+dialog::backdrop{background:#030712bf;backdrop-filter:blur(5px)}
+dialog label,dialog p{display:block;margin-top:16px}
+code{display:block;padding:8px 0;overflow-wrap:anywhere;color:var(--ice)}
+#reset{font-size:13px}
+#reset svg{width:16px}
+.settings{padding:0 21px}
+.group{position:relative}
+.group+.group{border-top:1px solid var(--line)}
+summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;font-size:15px;font-weight:620;min-height:60px}
+summary::-webkit-details-marker{display:none}
+summary .icon:first-child{color:var(--ice);width:20px;height:20px}
+summary .chevron{width:16px;color:#9badc6;margin-left:auto;transition:transform .16s}
+details[open] .chevron{transform:rotate(180deg)}
+summary .icon.pine{color:#75d7b1}
+summary .icon.figure{color:#d7c5ff}
+summary .icon.air{color:#a7b9ff}
+.groupContent{padding:0 0 18px}
+label,.label{color:#ccdaeb;font-size:14px;display:block;min-width:0}
+label select,label input:not([type=range]){margin-top:7px}
+output{color:var(--ice);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.sliders label{display:flex;justify-content:space-between;align-items:center}
+.sliders input+label{margin-top:14px}
+input[type=range]{
+ appearance:none;display:block;width:100%;cursor:pointer;margin-top:3px;height:22px;
+ background:linear-gradient(to right,#71caff var(--fill),#334259 var(--fill)) 0 center/100% 4px no-repeat;
+}
+input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--ice);border:2px solid #c5eeff;border-radius:50%;width:14px;height:14px;box-shadow:0 0 0 4px #72ccff12}
+input[type=range]::-moz-range-thumb{background:var(--ice);border:2px solid #c5eeff;border-radius:50%;width:11px;height:11px;box-shadow:0 0 0 4px #72ccff12}
+input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px #72ccff35}
+input[role=switch]{
+ appearance:none;position:absolute;right:32px;top:19px;cursor:pointer;
+ width:39px;height:22px;border-radius:12px;background:#3a495e;transition:background .16s;
+}
+input[role=switch]::before{
+ display:block;content:'';margin:3px;width:16px;height:16px;border-radius:50%;background:#c9d4e4;transition:transform .16s;
+}
+input[role=switch]:checked{background:var(--ice)}
+input[role=switch]:checked::before{transform:translateX(17px);background:#102036}
+#treeControls{margin-bottom:12px}
+.times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.times input{padding:7px 5px;font-variant-numeric:tabular-nums}
+#treePreview{margin-top:15px}
+#treePreview button{flex:1;font-size:13px;padding:0 6px}
+#treePreview .row{margin-top:10px}
+#zoom[aria-pressed=true]{color:var(--ice);border-color:var(--ice)}
+@media(min-width:1180px){
+ .sliders input+label{margin-top:18px}
+ summary{min-height:64px}
+ input[role=switch]{top:21px}
+ .groupContent{padding-bottom:21px}
+}
+@media(min-width:901px) and (max-width:1180px){
+ .effects button{padding:0 7px;gap:5px;font-size:13px}
+ .effects .play{display:none}
+ .effects svg:first-child{width:25px}
+ .effects{gap:7px}
+}
+@media(min-width:901px) and (max-width:979px){
+ .effects button{padding:0 5px;font-size:12px}
+ .effects svg:first-child{width:22px}
+}
+@media(max-width:900px){
+ .wrap{width:min(720px,92%)}
+ main{grid-template-columns:minmax(0,1fr);gap:22px;padding-top:18px}
+ header .wrap{min-height:66px}
+ .effects button{padding:0 8px;font-size:13px;gap:6px}
+ .bar{margin-bottom:11px}
+}
+@media(max-width:760px){
+ .effects .play{display:none}
+}
+@media(max-width:680px){
+ .tools{gap:10px}
+ #help span{display:none}
+ #help{width:32px}
+ .brand{gap:6px}
+ h1{font-size:18px}
+ .brand .icon{width:26px;height:26px}
+ .session button{font-size:13px;padding-inline:10px}
+ #channel{max-width:12ch}
+ #rewards{padding:15px}
+ .effects{gap:8px;margin:10px 0 14px}
+ .effects svg:first-child{width:25px}
+ .linkRow{flex-direction:column}
+}
+@media(max-width:560px){
+ .effects{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .effects button{justify-content:flex-start;padding:0 12px;min-height:46px;gap:8px}
+ .effects .play{display:block}
+ #login span,.backdrop .icon{display:none}
+ #login{font-size:0;gap:0}
+ #login::after{content:"Войти";font-size:13px;margin-left:6px}
+ #background{padding-left:10px;font-size:12px;background-position:right 7px center;padding-right:27px}
+ .preview,.card{border-radius:13px}
+ .settings{padding:0 16px}
+ h2{font-size:16px}
+ #bindings .times{grid-template-columns:minmax(0,1fr)}
+ #pack{width:100%}
+ #rewards .title{flex-wrap:wrap;gap:6px 9px}
+}
+@media(max-width:399px){
+ .brand .icon{width:22px}
+ #help{width:26px}
+ h1{font-size:16px}
+ .brand,.tools,.bar,.title,header .wrap{gap:5px}
+ .effects button{font-size:12px;padding:0 7px}
+ .effects .play,#fullscreen,#rewardMode .icon{display:none}
+ .session button{padding-inline:7px}
+ .session button+button{width:34px}
+ #channel{max-width:8ch}
+ #rewardMode{font-size:11px;padding:4px 7px}
+ #rewards h2{font-size:15px}
+}
 </style>
 </head>
 <body>
-<main>
-<header><h1>❄ Snow Overlay</h1><p>Снег, декабрьская сцена и награды Twitch для OBS Studio</p></header>
-<div class="layout">
- <div>
-  <section class="panel" id="schedule">
-   <label id="treeHeading" for="tree">Ёлка и эльфы <input type="checkbox" id="tree" checked></label>
-   <p class="note">21–22 декабря эльфы собирают ёлку за ширмой, 23–25-го наряжают её, а 28–31-го приносят подарки.</p>
-   <div id="treeControls"></div>
-   <p class="row">Активность эльфов <strong>МСК+2</strong></p>
-   <div class="times">
-    <label>Начало<input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
-    <label>Конец<input type="time" id="treeEnd" required value="14:00" aria-describedby="timeError"></label>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="ice" viewBox="0 0 24 24"><path d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2.5 6.5l19 11M2.5 10l4.3-1.1L5.7 4.7M18.3 19.3l-1.1-4.2 4.3-1.1M2.5 17.5l19-11M2.5 14l4.3 1.1-1.1 4.2M18.3 4.7l-1.1 4.2 4.3 1.1"/></symbol>
+ <symbol id="twitchLogo" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M5 1 1 5v15h5v4l4-4h5l7-7V1zm2 2h13v9l-3.5 3.5h-4L9 19v-3.5H7zm4 3v5h2V6zm5 0v5h2V6z"/></symbol>
+ <symbol id="v" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+ <symbol id="triangle" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5a1 1 0 0 1 1.5-.9l12 7a1 1 0 0 1 0 1.8l-12 7A1 1 0 0 1 6 19z"/></symbol>
+ <symbol id="air" viewBox="0 0 24 24"><path d="M2 8h9a3 3 0 1 0-3-3m-6 7h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/></symbol>
+ <symbol id="figure" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.3"/><path d="M9 4V1h6v3m-9 0h12M9 12a5.6 5.6 0 1 0 6 0M3 11l4 4m14-4-4 4m-5 1v.2m0 2.8v.2"/></symbol>
+ <symbol id="pine" viewBox="0 0 24 24"><path d="M12 2 6 9h3l-5 6h4l-4 4h16l-4-4h4l-5-6h3zM12 19v3"/></symbol>
+ <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10A9 9 0 1 1 4 16"/></symbol>
+</svg>
+<header>
+ <div class="wrap row">
+  <div class="brand"><svg class="icon" aria-hidden="true"><use href="#ice"/></svg><h1>Snow Overlay</h1></div>
+  <div class="tools">
+   <a id="help" class="action plain" href="https://github.com/p0lack04/obs_snow_overlay#twitch" target="_blank" rel="noopener noreferrer" aria-label="Инструкция" title="Инструкция">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></svg><span>Инструкция</span>
+   </a>
+   <div id="loginForm" class="session">
+    <button id="login" disabled aria-label="Войти через Twitch"><svg class="icon twitch" aria-hidden="true"><use href="#twitchLogo"/></svg><span>Войти через Twitch</span></button>
+    <button id="appOptions" aria-label="Настройки приложения Twitch" title="Настройки приложения Twitch" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#v"/></svg></button>
    </div>
-   <p id="timeError" role="alert"></p>
-   <p class="note">Вне этих часов и 26–27 декабря ёлка остаётся в кадре без эльфов. Время указано для Екатеринбурга (UTC+5).</p>
-  </section>
-  <section class="panel">
-   <h2>Настройки снега</h2>
-   <div id="controls"></div>
-   <label>Маленькие снеговики <input type="checkbox" id="snowmen"></label>
-   <label for="snowmanStyle" class="note">Стилизация снеговиков</label>
-   <select id="snowmanStyle">
-    <option value="standard">Стандарт</option><option value="valorant">Valorant — агенты</option>
-    <option value="dota">Dota 2 — герои</option><option value="random">Рандом — все три стиля</option>
-   </select>
-   <p id="heroRoster" class="note" aria-live="polite"></p>
-   <p class="note">Снеговики появляются, покрываются снегом и рассыпаются в сугробы.</p>
-   <button class="secondary" id="reset">Сбросить настройки</button>
-  </section>
+   <div id="account" class="session" hidden>
+    <button id="showRewards" title="Награды канала"><svg class="icon twitch" aria-hidden="true"><use href="#twitchLogo"/></svg><span id="channel"></span></button>
+    <button id="forgetLogin" title="Выйти на сайте" aria-label="Выйти на сайте">
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+    </button>
+   </div>
+   <a id="online" class="action" href="https://p0lack04.github.io/obs_snow_overlay/" hidden>Twitch ↗</a>
+  </div>
  </div>
- <div>
-  <section class="panel" id="monitor">
-   <div class="toolbar">
-    <h2>Предпросмотр</h2>
-    <select id="background" aria-label="Фон предпросмотра">
-     <option value="">Тёмный фон</option><option value="light">Светлый фон</option>
-     <option value="check">Шахматный фон</option>
-    </select>
-   </div>
-   <div class="preview" id="preview"><iframe id="frame" title="Анимация оверлея"></iframe></div>
-   <div id="rewards">
-    <div class="row">
-     <h3>Баллы канала Twitch</h3>
-     <button id="setupToggle" aria-controls="setup" aria-expanded="false">Вход и настройка</button>
+</header>
+<dialog id="appSettings" aria-labelledby="appTitle">
+ <form method="dialog">
+  <div class="row"><h2 id="appTitle">Приложение Twitch</h2><button class="plain square" aria-label="Закрыть">✕</button></div>
+  <label>Client ID<input id="client" type="text" autocomplete="off" spellcheck="false" value="pij0xcqk0fzmlraiaeg6zm5gq70ra8"></label>
+  <label>Тип приложения<select id="clientType"><option value="confidential">Конфиденциально</option><option value="public">Виден всем</option></select></label>
+  <p class="note">OAuth Redirect URL для <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоли Twitch</a></p>
+  <code id="redirectUrl"></code>
+  <div class="row"><span class="note">Не вводи секретный ключ.</span><button>Готово</button></div>
+ </form>
+</dialog>
+<main class="wrap">
+ <section aria-labelledby="previewTitle">
+  <div class="bar row">
+   <h2 id="previewTitle">Предпросмотр</h2>
+   <div class="title">
+    <div class="backdrop" title="Фон виден только здесь. В OBS фон прозрачный.">
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m4 18 5-5 3 3 5-6 4 5"/><circle cx="8" cy="8" r="1.5"/></svg>
+     <select id="background" aria-label="Фон предпросмотра">
+      <option value="night">Зимняя ночь</option><option value="dark">Тёмный фон</option>
+      <option value="light">Светлый фон</option><option value="check">Шахматный фон</option>
+     </select>
     </div>
-    <div class="rewardButtons">
-     <button data-effect="burgers" disabled>
-      <svg viewBox="0 0 40 34" aria-hidden="true" stroke="#351f2a" stroke-width="1.5" stroke-linejoin="round">
+    <button id="fullscreen" class="square" title="Во весь экран" aria-label="Во весь экран" hidden>
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+    </button>
+   </div>
+  </div>
+  <div class="preview night" id="preview">
+   <canvas width="1600" height="900" aria-hidden="true" id="landscape"></canvas>
+   <iframe id="frame" title="Анимация оверлея"></iframe>
+  </div>
+  <div class="effects" role="group" aria-label="Проверить эффекты">
+   <button data-effect="burgers" disabled title="Проверить дождь из чизбургеров">
+    <svg viewBox="0 0 40 34" aria-hidden="true" stroke="#351f2a" stroke-width="1.5" stroke-linejoin="round">
        <path fill="#f79528" d="M4 23H36Q37 32 29 32H11Q3 32 4 23Z"/>
        <rect fill="#884126" x="2" y="18" width="36" height="9" rx="4"/>
        <path fill="#ffdb33" d="M3 16H37V20L26 25L19 21L11 22L3 20Z"/>
@@ -153,10 +297,10 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
        <path fill="#ffb747" d="M3 12C3 -2 37 -2 37 12Q20 14 3 12Z"/>
        <path stroke="#fff9cd" stroke-linecap="round" stroke-width="2" d="M11 8l2 -1M19 5l1 1M26 8l2 1"/>
       </svg>
-      Дождь из чизбургеров
-     </button>
-     <button data-effect="seal" disabled>
-      <svg viewBox="0 0 44 34" aria-hidden="true" stroke="#13253b" stroke-width="1.4" stroke-linejoin="round">
+    Чизбургеры <svg class="icon play" aria-hidden="true"><use href="#triangle"/></svg>
+   </button>
+   <button data-effect="seal" disabled title="Проверить пролёт тюленя">
+    <svg viewBox="0 0 44 34" aria-hidden="true" stroke="#13253b" stroke-width="1.4" stroke-linejoin="round">
        <path fill="#b9d9ef" d="M10 15C3 6 -1 9 4 15Q-2 22 10 18Z"/>
        <path fill="#ebf8ff" d="M8 15C14 17 20 7 31 12L33 24Q17 30 8 18Z"/>
        <path fill="#fa425a" d="M26 14Q16 3 11 5L13 8L11 10Q18 8 24 17L26 24L31 23Z"/>
@@ -165,110 +309,156 @@ iframe{position:absolute;bottom:0;right:0;width:100%;height:100%;border:0;pointe
        <path d="M31 19q3 3 6 0" fill="none"/>
        <path fill="#b9d9ef" d="M19 20Q8 31 22 26L25 22"/>
       </svg>
-      Пролетающий тюлень
+    Тюлень <svg class="icon play" aria-hidden="true"><use href="#triangle"/></svg>
+   </button>
+   <button id="gust" title="Проверить порыв ветра">
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#8bd8ff" stroke-width="2.7" stroke-linecap="round">
+     <path d="M3 11h11a4 4 0 1 0-4-4M2 16h23a4 4 0 1 0-4-4"/><path stroke="#b3baff" d="M5 21h13a4 4 0 1 1-4 4"/>
+    </svg>
+    Ветер <svg class="icon play" aria-hidden="true"><use href="#triangle"/></svg>
+   </button>
+   <button id="manTest" disabled title="Включи снеговиков в настройках">
+    <svg viewBox="0 0 32 34" aria-hidden="true">
+     <path stroke="#b88059" stroke-width="2" d="m1 18 10 6m20-6-10 6"/>
+     <ellipse fill="#c6e7ff" cx="16" cy="24" rx="11" ry="9"/>
+     <circle cx="16" cy="12" r="8" fill="#effaff"/>
+     <path d="M7 16Q16 20 24 16L25 20L14 21L11 28L7 26L10 20L7 19Z" fill="#ff655e"/>
+     <path d="M5 8V6H10V1H22V6H27V8Z" fill="#6378ad"/>
+     <path stroke="#132642" stroke-width="2.5" stroke-linecap="round" d="M13 11h0m6 0h0m-3 13h0m0 4h0"/>
+     <path d="M16 12L24 15H15Z" fill="#fb8b22"/>
+    </svg>
+    Снеговик <svg class="icon play" aria-hidden="true"><use href="#triangle"/></svg>
+   </button>
+  </div>
+  <div id="rewards" class="card">
+   <div class="title">
+    <h2>Ссылка для OBS</h2>
+    <span id="rewardMode" hidden><svg class="icon" aria-hidden="true"><use href="#twitchLogo"/></svg> С наградами Twitch</span>
+   </div>
+   <div class="linkRow">
+    <div class="address">
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M7 11 4 14a4.25 4.25 0 0 0 6 6l3-3m4-4 3-3a4.25 4.25 0 0 0-6-6l-3 3"/></svg>
+     <input id="url" type="text" readonly aria-label="Ссылка на оверлей" spellcheck="false">
+     <button id="open" class="plain square" aria-label="Открыть оверлей" title="Открыть оверлей">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9"/></svg>
      </button>
     </div>
-    <p class="note">Нажми на эффект, чтобы увидеть его в предпросмотре. Баллы не списываются.</p>
-    <label id="twitchSwitch">Включить награды Twitch в ссылке для OBS <input id="twitch" type="checkbox" aria-controls="setup"></label>
-    <div id="setup" hidden>
-     <strong>Прямое подключение к Twitch</strong>
-     <div id="loginForm">
-      <p class="note">Войди как владелец канала и выбери награду для каждой анимации. Оверлей запросит только чтение наград.</p>
-      <button id="login" disabled>Войти через Twitch</button>
-      <details>
-       <summary>Настройки приложения Twitch</summary>
-       <p class="note">Для obs_snow_overlay всё заполнено. Если используешь своё приложение, добавь этот OAuth Redirect URL в <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noopener noreferrer">консоли Twitch</a>.</p>
-       <code id="redirectUrl">https://p0lack04.github.io/obs_snow_overlay/</code>
-       <div class="times">
-        <label>Client ID<input id="client" type="text" autocomplete="off" spellcheck="false" value="pij0xcqk0fzmlraiaeg6zm5gq70ra8"></label>
-        <label>Тип приложения<select id="clientType"><option value="confidential">Конфиденциально</option><option value="public">Виден всем</option></select></label>
-       </div>
-       <p class="note">Не вводи Client Secret, пароль или токен.</p>
-      </details>
-     </div>
-     <p id="loginStatus" role="status" class="note"></p>
-     <div id="bindings" hidden>
+    <button id="copy">
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></svg>
+     <span id="copyLabel" aria-live="polite">Копировать</span>
+    </button>
+   </div>
+   <p class="note" id="status" role="status"></p>
+   <p class="note" id="loginStatus" role="status"></p>
+   <div id="bindings" hidden>
+    <div class="row">
+     <h3>Награды канала</h3>
+     <button id="reloadRewards" class="plain square" title="Обновить награды" aria-label="Обновить награды"><svg class="icon" aria-hidden="true"><use href="#refresh"/></svg></button>
+    </div>
+    <div class="times">
+     <label>Дождь из чизбургеров<select id="burgersReward"></select></label>
+     <label>Пролетающий тюлень<select id="sealReward"></select></label>
+    </div>
+    <button id="pack" disabled>
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+     Передать награды в OBS
+    </button>
+    <p id="packStatus" class="note" role="status"></p>
+    <div id="pairInfo" hidden>
+     <div>Код на 10 минут · Не показывай в эфире</div>
+     <strong id="pairCode"></strong>
+     <textarea readonly id="manualPack" hidden aria-label="Зашифрованные данные для OBS"></textarea>
+     <p>В OBS открой «Взаимодействовать» у источника, дважды нажми на снег, вставь данные и введи код.</p>
+    </div>
+   </div>
+  </div>
+ </section>
+ <aside aria-labelledby="settingsTitle">
+  <div class="bar row">
+   <h2 id="settingsTitle">Настройки</h2>
+   <button id="reset" class="plain" title="Сбросить настройки оверлея"><svg class="icon" aria-hidden="true"><use href="#refresh"/></svg> Сбросить</button>
+  </div>
+  <div class="card settings">
+   <div class="group">
+    <details open>
+     <summary><svg class="icon" aria-hidden="true"><use href="#ice"/></svg> Снег <svg class="icon chevron" aria-hidden="true"><use href="#v"/></svg></summary>
+     <div class="sliders groupContent" id="snowControls"></div>
+    </details>
+   </div>
+   <div class="group">
+    <details open>
+     <summary><svg class="icon air" aria-hidden="true"><use href="#air"/></svg> Ветер <svg class="icon chevron" aria-hidden="true"><use href="#v"/></svg></summary>
+     <div class="sliders groupContent" id="windControls"></div>
+    </details>
+   </div>
+   <div class="group">
+    <details id="treeSection">
+     <summary><svg class="icon pine" aria-hidden="true"><use href="#pine"/></svg> Ёлка и эльфы <svg class="icon chevron" aria-hidden="true"><use href="#v"/></svg></summary>
+     <div class="groupContent">
+      <div class="sliders" id="treeControls"></div>
+      <div class="label">21–31 декабря · МСК+2</div>
       <div class="times">
-       <label>Дождь из чизбургеров<select id="burgersReward"></select></label>
-       <label>Пролетающий тюлень<select id="sealReward"></select></label>
+       <label>Начало<input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
+       <label>Конец<input type="time" id="treeEnd" required value="14:00" aria-describedby="timeError"></label>
       </div>
-      <div class="actions">
-       <button id="reloadRewards" class="secondary">Обновить награды</button>
-       <button id="forgetLogin" class="secondary">Выйти на сайте</button>
+      <p class="note" id="timeError" role="alert"></p>
+      <div id="treePreview">
+       <label>Дата предпросмотра
+        <select id="demo">
+         <option value="">По текущему времени</option>
+         <option value="21">21 декабря · Сборка</option>
+         <option value="22">22 декабря · Открытие ширмы</option>
+         <option value="23">23 декабря · Игрушки</option>
+         <option value="24">24 декабря · Гирлянда</option>
+         <option value="25">25 декабря · Звезда</option>
+         <option value="26">26–27 декабря · Готовая ёлка</option>
+         <option value="28">28 декабря · Первые подарки</option>
+         <option value="29">29 декабря · Подарки</option>
+         <option value="30">30 декабря · Подарки</option>
+         <option value="31">31 декабря · Последний подарок</option>
+        </select>
+       </label>
+       <div class="row">
+        <button id="play">Проверить ёлку</button>
+        <button id="zoom" aria-pressed="false">Приблизить</button>
+       </div>
       </div>
-      <ol>
-       <li>Выбери награды канала выше. Их цены задаются в Twitch.</li>
-       <li>Скопируй ссылку для OBS в источник «Браузер». Для уже подключённого источника с параметром twitch=1 этот шаг можно пропустить.</li>
-       <li>Нажми «Скопировать подключение». До эфира открой «Взаимодействовать» в OBS, дважды щёлкни по снегу, вставь данные и введи код с этой страницы.</li>
-      </ol>
-      <button id="copySource">Копировать ссылку для OBS</button>
-      <button id="pack">Скопировать подключение</button>
-      <div id="pairInfo" hidden>
-       <p>Код для OBS на 10 минут</p>
-       <strong id="pairCode"></strong>
-       <p class="note">Вставь данные из буфера обмена в OBS. Код введи отдельно. Не показывай код и панель в эфире.</p>
-       <textarea readonly id="manualPack" hidden aria-label="Зашифрованные данные для OBS"></textarea>
-      </div>
-      <p id="packStatus" class="note" role="status"></p>
      </div>
-     <p class="note">Окно сайта можно закрыть после подключения. <a href="https://github.com/p0lack04/obs_snow_overlay#twitch" target="_blank" rel="noopener noreferrer">Инструкция по настройке</a></p>
-    </div>
+    </details>
+    <input type="checkbox" role="switch" id="tree" aria-label="Включить ёлку и эльфов" checked>
    </div>
-   <div id="treePreview">
-    <div class="actions">
-     <select id="demo" aria-label="Этап для предпросмотра">
-      <option value="">По текущему времени</option>
-      <option value="21">21 декабря · Сборка</option>
-      <option value="22">22 декабря · Открытие ширмы</option>
-      <option value="23">23 декабря · Игрушки</option>
-      <option value="24">24 декабря · Гирлянда</option>
-      <option value="25">25 декабря · Звезда</option>
-      <option value="26">26–27 декабря · Готовая ёлка</option>
-      <option value="28">28 декабря · Первые подарки</option>
-      <option value="29">29 декабря · Подарки</option>
-      <option value="30">30 декабря · Подарки</option>
-      <option value="31">31 декабря · Последний подарок</option>
-     </select>
-     <button id="play">Проверить ёлку</button>
-     <button id="zoom" class="secondary" aria-pressed="false">Приблизить</button>
-    </div>
-    <p id="hint" class="note" aria-live="polite"></p>
+   <div class="group">
+    <details id="manSection">
+     <summary><svg class="icon figure" aria-hidden="true"><use href="#figure"/></svg> Снеговики <svg class="icon chevron" aria-hidden="true"><use href="#v"/></svg></summary>
+     <div class="groupContent">
+      <label>Стиль снеговиков
+       <select id="snowmanStyle">
+        <option value="standard">Стандарт</option><option value="valorant">Valorant</option>
+        <option value="dota">Dota 2</option><option value="random">Рандом</option>
+       </select>
+      </label>
+     </div>
+    </details>
+    <input type="checkbox" role="switch" id="snowmen" aria-label="Включить снеговиков">
    </div>
-   <div class="actions">
-    <button class="secondary" id="gust">Проверить порыв ветра</button>
-    <button class="secondary" id="manTest" disabled>Проверить снеговика</button>
-   </div>
-   <p class="note">Фон, увеличение и выбранная дата действуют только здесь. В OBS фон прозрачный.</p>
-  </section>
-  <section class="panel">
-   <h2>Ссылка для OBS</h2>
-   <input id="url" type="text" readonly aria-label="Ссылка на оверлей">
-   <div class="actions">
-    <button id="copy">Копировать ссылку</button>
-    <button class="secondary" id="open">Открыть оверлей</button>
-   </div>
-   <div id="status" role="status"></div>
-   <p class="note">В OBS добавь источник «Браузер», вставь ссылку в поле URL, укажи разрешение холста и размести источник поверх игры. После изменения настроек скопируй новую ссылку в OBS.</p>
-   <p class="note"><a href="https://github.com/p0lack04/obs_snow_overlay">Исходный код и инструкция на GitHub</a></p>
-  </section>
- </div>
-</div>
+  </div>
+ </aside>
 </main>
 <script>
 const fields = [
- ['treeSize','Размер ёлки',30,100,1,65,'%'],
- ['density','Плотность снега',.1,3,.1,1,'×'], ['maxHeight','Высота сугробов',1,20,1,5,'%'],
- ['windEvery','Интервал ветра',8,300,1,30,' сек.'], ['windDuration','Длительность ветра',2,15,1,5,' сек.'],
- ['windPower','Сила ветра',.25,2,.05,1,'×'], ['opacity','Прозрачность снежинок',.1,1,.05,1,'×']
+ // Группа, параметр, подпись, минимум, максимум, шаг, значение по умолчанию, единица
+ ['snow','density','Плотность',.1,3,.1,1,'×'],
+ ['snow','maxHeight','Высота сугробов',1,20,1,5,'%'],
+ ['snow','opacity','Непрозрачность',.1,1,.05,1,'%'],
+ ['wind','windPower','Сила',.25,2,.05,1,'×'],
+ ['wind','windEvery','Интервал',8,300,1,30,' с'],
+ ['wind','windDuration','Длительность',2,15,1,5,' с'],
+ ['tree','treeSize','Размер ёлки',30,100,1,65,'%']
 ];
-const roster = {
- standard:'Классический снеговик',valorant:'Clove, Hush, Chamber, Jett, Sage, Omen, Killjoy, Viper, Reyna',
- dota:'Pudge, Hoodwink, Windranger, Drow Ranger, Shadow Fiend, Invoker',
- random:'Классика + 9 агентов Valorant + 6 героев Dota 2'
-};
 const $ = id => document.getElementById(id);
 const frame=$('frame'), url=$('url'), start=$('treeStart'), end=$('treeEnd'), demo=$('demo');
 const rewardTests=document.querySelectorAll('[data-effect]');
+const monitor=$('preview');
 function setPreviewSource(src) {
  for(const button of rewardTests) button.disabled=true;
  frame.src=src;
@@ -291,35 +481,41 @@ const authResponse = (() => {
  } catch {return {};}
 })();
 const params = new URLSearchParams(authResponse?.pending?.settings || location.search);
-const twitch=$('twitch');
-twitch.disabled=location.protocol!=='https:';
-if(twitch.disabled) {
- const online=document.createElement('a');
- online.href='https://p0lack04.github.io/obs_snow_overlay/?twitch=1';
- online.textContent='Открой онлайн-конструктор для Twitch';
- $('twitchSwitch').replaceWith(online);
+const online=location.protocol==='https:' && window.parent===window;
+let checking=online && !!authResponse;
+let rewardsEnabled=online && !authResponse && params.get('twitch')==='1';
+let timer, copiedTimer;
+function setAccount(login) {
+ checking=false;
+ rewardsEnabled=!!login;
+ $('account').hidden=!login;
+ $('channel').textContent=login?'@'+login:'';
+ const address=new URL(location.href);
+ if(login) address.searchParams.set('twitch','1');
+ else address.searchParams.delete('twitch');
+ history.replaceState(null,'',address);
+ refresh();
 }
-twitch.checked=!twitch.disabled && (!!authResponse || params.get('twitch')==='1');
-function showSetup(open) {
- $('setup').hidden=!open;
- $('setupToggle').setAttribute('aria-expanded',String(open));
-}
-showSetup(twitch.checked);
-if(twitch.disabled) $('setupToggle').hidden=true;
-twitch.onchange=()=>{showSetup(twitch.checked);refresh();};
-if(!twitch.disabled && window.parent===window) {
+$('appOptions').onclick=()=>$('appSettings').showModal();
+$('showRewards').onclick=()=>$('rewards').scrollIntoView({block:'nearest'});
+if(online) {
  const module=document.createElement('script');
- module.src='twitch.js?v=d856ff44';
- module.onload=()=>setupTwitchLogin(authResponse,()=>{
-  twitch.checked=true;
-  refresh();
-  return url.value;
- });
- module.onerror=()=>{$('loginStatus').textContent='Не удалось загрузить вход Twitch. Обнови страницу.';};
+ module.src='twitch.js?v=2c6ad770';
+ module.onload=async()=>{
+  try {await setupTwitchLogin(authResponse,()=>url.value,setAccount);}
+  finally {if(checking) setAccount(null);}
+  if(authResponse) $('rewards').scrollIntoView({block:'nearest'});
+ };
+ module.onerror=()=>{
+  if(checking) setAccount(null);
+  $('loginStatus').textContent='Не удалось загрузить вход Twitch. Обнови страницу.';
+ };
  document.head.append(module);
+} else {
+ $('loginForm').hidden=true;
+ $('online').hidden=false;
 }
-let timer;
-for (const [key,name,min,max,step,def] of fields) {
+for(const [group,key,name,min,max,step,def] of fields) {
  const label=document.createElement('label');
  label.htmlFor=key; label.textContent=name;
  const out=document.createElement('output');
@@ -329,23 +525,25 @@ for (const [key,name,min,max,step,def] of fields) {
  const saved=params.get(key);
  if(saved?.trim() && Number.isFinite(+saved)) input.value=Math.max(min,Math.min(max,+saved));
  input.addEventListener('input',refresh);
- $(key==='treeSize'?'treeControls':'controls').append(label,input);
+ $(group+'Controls').append(label,input);
 }
 $('snowmen').checked=params.get('snowmen')==='1';
 $('tree').checked=params.get('tree')!=='0';
-if(Object.hasOwn(roster,params.get('snowmanStyle'))) $('snowmanStyle').value=params.get('snowmanStyle');
-for (const field of [start,end]) {
+if(['standard','valorant','dota','random'].includes(params.get('snowmanStyle'))) {
+ $('snowmanStyle').value=params.get('snowmanStyle');
+}
+for(const field of [start,end]) {
  const value=params.get(field.id);
- if (/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) field.value=value;
+ if(/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) field.value=value;
  field.addEventListener('input',refresh);
 }
-for (const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListener('change',refresh);
+for(const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListener('change',refresh);
+$('snowmen').addEventListener('change',()=>{$('manSection').open=$('snowmen').checked;});
 
 function link() {
  const u=new URL('obs_snow_soft.html',location.href);
- // Новая версия для предпросмотра и OBS, чтобы кеш старого файла не скрывал награды.
- if(u.protocol!=='file:') u.searchParams.set('v','fbeec1e8');
- for(const [key] of fields) u.searchParams.set(key,$(key).value);
+ if(u.protocol!=='file:') u.searchParams.set('v','844b2248');
+ for(const [,key] of fields) u.searchParams.set(key,$(key).value);
  for(const key of ['snowmen','tree']) u.searchParams.set(key,$(key).checked?'1':'0');
  u.searchParams.set('snowmanStyle',$('snowmanStyle').value);
  if($('tree').checked) {
@@ -355,68 +553,221 @@ function link() {
  return u;
 }
 function zoom(on) {
- $('preview').classList.toggle('zoom',on);
+ monitor.classList.toggle('zoom',on);
  $('zoom').setAttribute('aria-pressed',String(on));
  $('zoom').textContent=on?'Весь кадр':'Приблизить';
+}
+function copied(done) {
+ clearTimeout(copiedTimer);
+ $('copy').classList.toggle('done',done);
+ $('copyLabel').textContent=done?'Скопировано':'Копировать';
+ if(done) copiedTimer=setTimeout(()=>copied(false),1800);
 }
 function refresh() {
  clearTimeout(timer);
  const tree=$('tree').checked;
  $('treePreview').hidden=!tree;
  start.disabled=end.disabled=$('treeSize').disabled=!tree;
- if (!tree) {demo.value='';zoom(false);}
- $('heroRoster').textContent=roster[$('snowmanStyle').value];
- $('snowmanStyle').disabled=$('manTest').disabled=!$('snowmen').checked;
- for(const [key,,,,,,unit] of fields) $(key+'Value').textContent=$(key).value+unit;
- $('status').textContent='';
+ if(!tree) {demo.value='';zoom(false);}
+ const men=$('snowmen').checked;
+ $('snowmanStyle').disabled=$('manTest').disabled=!men;
+ $('manTest').title=men?'Проверить снеговика':'Включи снеговиков в настройках';
+ for(const [,key,,min,max,,,unit] of fields) {
+  const input=$(key), value=+input.value;
+  input.style.setProperty('--fill',100*(value-min)/(max-min)+'%');
+  const display=key==='opacity'?Math.round(100*value):value;
+  $(key+'Value').textContent=String(display).replace('.',',')+unit;
+ }
  const invalid=tree && (!start.value || !end.value || start.value>=end.value);
- $('timeError').textContent=invalid?'Укажи начало и конец в пределах одних суток. Конец должен быть позже начала.':'';
- $('open').disabled=$('copy').disabled=$('play').disabled=demo.disabled=invalid;
- if(invalid) {url.value='';return;}
+ $('timeError').textContent=invalid?'Конец смены должен быть позже начала.':'';
+ if(invalid) $('treeSection').open=true;
+ $('play').disabled=demo.disabled=invalid;
+ $('rewardMode').hidden=!rewardsEnabled;
+ $('open').disabled=$('copy').disabled=invalid || checking;
+ url.placeholder=invalid?'Проверь время активности ёлки':checking?'Проверка канала…':'';
  const preview=link();
  const source=new URL(preview);
- if(twitch.checked) source.searchParams.set('twitch','1');
- url.value=source.href;
+ if(rewardsEnabled) source.searchParams.set('twitch','1');
+ // Единственный адрес для показа, копирования и открытия в новой вкладке.
+ const next=invalid || checking?'':source.href;
+ if(url.value!==next) {
+  copied(false);
+  $('status').textContent='';
+  url.value=next;
+ }
+ if(invalid) return;
  if(demo.value) preview.searchParams.set('demo',demo.value);
  $('play').textContent=demo.value?'Повторить':'Проверить ёлку';
- $('hint').textContent=demo.value?
-  'Демонстрация этапа. Для возврата выбери «По текущему времени».' :
-  'В эфире ёлка видна с 21 по 31 декабря по МСК+2. Выбери дату для проверки.';
  timer=setTimeout(()=>{if(frame.src!==preview.href) setPreviewSource(preview.href);},150);
+}
+function revealPreview() {
+ const bounds=monitor.getBoundingClientRect();
+ if(bounds.top<0 || bounds.bottom>window.innerHeight) monitor.scrollIntoView({block:'nearest'});
 }
 $('play').onclick=()=>{
  if(!demo.value) {demo.value='25';refresh();}
  else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);setPreviewSource(u.href);}
+ revealPreview();
 };
-$('zoom').onclick=()=>zoom(!$('preview').classList.contains('zoom'));
+$('zoom').onclick=()=>{zoom(!monitor.classList.contains('zoom'));revealPreview();};
 $('reset').onclick=()=>{
- for(const [key,,,,,def] of fields) $(key).value=def;
+ for(const [,key,,,,,def] of fields) $(key).value=def;
  $('snowmen').checked=false; $('snowmanStyle').value='standard';
  $('tree').checked=true; start.value=start.defaultValue; end.value=end.defaultValue;
- twitch.checked=false; showSetup(false); demo.value=''; zoom(false); refresh();
+ demo.value=''; zoom(false); refresh();
 };
 $('background').onchange=()=>{
- for(const c of ['light','check']) $('preview').classList.toggle(c,$('background').value===c);
+ for(const c of ['night','light','check']) monitor.classList.toggle(c,$('background').value===c);
 };
+if(document.fullscreenEnabled && monitor.requestFullscreen) {
+ $('fullscreen').hidden=false;
+ $('fullscreen').onclick=()=>monitor.requestFullscreen().catch(()=>{$('status').textContent='Браузер заблокировал полноэкранный режим.';});
+}
 function signal(type,effect) {
+ zoom(false);
+ revealPreview();
  frame.contentWindow.postMessage({type,effect},location.protocol==='file:'?'*':location.origin);
 }
-for(const button of rewardTests) {
- button.onclick=()=>{
-  zoom(false);
-  if($('preview').getBoundingClientRect().top<0) $('preview').scrollIntoView({block:'nearest'});
-  signal('snow-preview-reward',button.dataset.effect);
- };
-}
-$('setupToggle').onclick=()=>showSetup($('setup').hidden);
+for(const button of rewardTests) button.onclick=()=>signal('snow-preview-reward',button.dataset.effect);
 $('gust').onclick=()=>signal('snow-preview-gust');
 $('manTest').onclick=()=>signal('snow-preview-man');
 $('copy').onclick=async()=>{
- try {await navigator.clipboard.writeText(url.value);$('status').textContent='Ссылка скопирована!';}
- catch {url.select();$('status').textContent='Нажми Ctrl+C или Cmd+C, чтобы скопировать ссылку.';}
+ const source=url.value;
+ if(!source) return;
+ try {
+  await navigator.clipboard.writeText(source);
+  if(source===url.value) {copied(true);$('status').textContent='';}
+ } catch {url.select();$('status').textContent='Нажми Ctrl+C или Cmd+C, чтобы скопировать ссылку.';}
 };
-$('open').onclick=()=>window.open(url.value,'_blank','noopener,noreferrer');
+$('open').onclick=()=>{if(url.value) window.open(url.value,'_blank','noopener,noreferrer');};
 refresh();
+</script>
+<script>
+// Неподвижный фон рисуется один раз в конструкторе. Источник OBS остаётся прозрачным.
+function winterBackdrop(canvas) {
+ const g=canvas.getContext('2d');
+ g.scale(canvas.width/1280,canvas.height/720);
+ let seed=127;
+ const random=()=>((seed=seed*16807%2147483647)/2147483647);
+ function gradient(y,end,colors) {
+  const fill=g.createLinearGradient(0,y,0,end);
+  colors.forEach((c,i)=>fill.addColorStop(i/(colors.length-1),c));
+  return fill;
+ }
+ function shape(fill,...points) {
+  g.fillStyle=fill;g.beginPath();g.moveTo(points[0],points[1]);
+  for(let i=2;i<points.length;i+=2) g.lineTo(points[i],points[i+1]);
+  g.closePath();g.fill();
+ }
+ function glow(x,y,r,center,edge) {
+  const light=g.createRadialGradient(x,y,0,x,y,r);
+  light.addColorStop(0,center);light.addColorStop(1,edge);
+  g.fillStyle=light;g.fillRect(x-r,y-r,2*r,2*r);
+ }
+ g.fillStyle=gradient(0,485,['#080f2b','#132e5a','#286093','#8abde0']);
+ g.fillRect(0,0,1280,720);
+ glow(920,330,410,'#977ff483','#668fff00');
+ // Мягкие складки полярного сияния.
+ g.globalCompositeOperation='screen';
+ for(let i=0;i<1900;i++) {
+  const x=i-300, wave=Math.cos(x/176)+.29*Math.sin(x/62);
+  const y=114+wave*38+86*Math.sin(x/287+1);
+  const h=135+random()*108+wave*46;
+  const light=g.createLinearGradient(0,y-h,0,y+22);
+  light.addColorStop(0,'#1ad1d500');
+  light.addColorStop(.85,'#2bf6bc');
+  light.addColorStop(1,'#08ccd900');
+  g.globalAlpha=(.05+random()*.027)*(.5+.5*Math.cos((x-293)/178));
+  shape(light,x,y+22,x+6,y+22,x+138,y-h,x+126,y-h);
+ }
+ g.globalAlpha=1;
+ for(let i=0;i<430;i++) {
+  const x=random()*1280,y=random()*370;
+  glow(x,y,random()*1.7+.45,'#def7ffad','#b5ddff00');
+ }
+ glow(904,166,200,'#579afe99','#699fff00');
+ glow(904,166,78,'#b0e8ffca','#a2e3ff00');
+ g.fillStyle='#ddf7ff';g.beginPath();g.arc(904,166,35,0,7);g.fill();
+ g.globalCompositeOperation='source-over';
+ function peak(x,y,w,b,color,lit,snow) {
+  const h=b-y;
+  g.save();g.translate(x,y);g.scale(w,h);
+  shape(color,-1,1,-.54,.56,-.44,.52,-.14,.12,0,0,.06,.02,.22,.24,.31,.26,.56,.58,.7,.61,1,1);
+  shape(lit,0,0,.06,.02,.22,.24,.31,.26,.56,.58,.7,.61,1,1,.28,1,.14,.56,.14,.41,-.04,.23);
+  shape(snow,-.6,.64,-.43,.505,-.14,.12,0,0,-.045,.23,-.14,.37,-.115,.26,-.32,.52,-.27,.39);
+  shape(snow,0,0,.06,.02,.22,.24,.31,.26,.56,.58,.3,.38,.27,.39,.07,.17,.19,.46,.035,.28);
+  shape(color,.08,.28,.23,.55,.31,.59,.63,1,.57,1);
+  g.restore();
+ }
+ for(const [x,y,w] of [[455,309,297],[680,273,289],[836,320,262],[1044,253,280],[1234,219,358]]) {
+  peak(x,y,w,488,'#375384','#5674a2','#98bee0');
+ }
+ peak(185,235,331,499,'#1b385f','#2b5484','#82bde0');
+ peak(327,262,352,515,'#153458','#2c5384','#82b7da');
+ peak(1190,248,374,510,'#15315f','#274e7e','#739bc3');
+ glow(737,478,277,'#839cddc7','#619ad600');
+ function fir(x,y,h,color) {
+  g.fillStyle=color;g.fillRect(x-h*.011,y-h*.85,h*.022,h*.85);
+  for(let i=0;i<10;i++) {
+   const a=y-h+i*h*.076, w=(.042+.016*i)*h;
+   for(const d of [-1,1]) {
+    const s=d*w*(.82+random()*.36);
+    shape(color,x,a,x+s*.65,a+h*.139,x+s,a+h*.177,x+s*.61,a+h*.171,
+     x+s*.76,a+h*.19,x+s*.28,a+h*.175,x,a+h*.214);
+   }
+  }
+ }
+ function forest(color,y,height) {
+  const edge=x=>y+Math.sin(x/74)*10-height*Math.pow(Math.abs(x-684)/684,1.8);
+  for(let x=-10;x<1300;x+=3) {
+   const base=edge(x);
+   g.fillStyle=color;g.fillRect(x,base,4,563-base);
+   fir(x,base+3,(.12+random()*.34)*height,color);
+  }
+ }
+ forest('#214371',480,91);
+ forest('#112b52',523,124);
+ forest('#0a2245',555,104);
+ // Озеро и отражения между берегами.
+ g.fillStyle=gradient(553,720,['#4a79a7','#244a7c','#0c2141']);
+ g.fillRect(0,553,1280,167);
+ for(let i=0;i<560;i++) {
+  const x=random()*1280,y=random()*160;
+  g.fillStyle=Math.abs(x-910)<random()*(94+y/2)?'#b9dbfb83':'#0d224946';
+  g.fillRect(x,553+y,random()*54,.6+random()*1.6);
+ }
+ shape('#102e55',0,495,200,510,418,542,598,572,707,583,395,591,685,620,794,638,0,720);
+ shape('#42729c',0,495,312,523,598,572,707,583,479,565,206,527);
+ shape('#0b2142',1280,494,923,554,1163,577,994,606,1280,669);
+ for(let i=0;i<90;i++) {
+  const x=random()*552;
+  fir(x,508+x*.117,18+random()*125*(1-x/575),'#091c39');
+ }
+ // Дом на ближнем берегу.
+ const roof='#112445';
+ shape('#102544',202,549,202,478,253,442,384,465,384,548);
+ shape('#2c263c',204,537,204,482,250,441,299,483,299,545);
+ g.fillStyle=roof;g.fillRect(327,411,16,43);
+ shape('#3a5b82',185,495,245,425,356,431,405,490,300,488,248,441);
+ shape('#9ac4df',183,491,244,423,356,429,386,464,336,456,316,462,290,451,303,476,247,435);
+ shape('#122747',182,498,246,432,306,482,402,484,403,493,297,490,246,445);
+ for(const x of [221,267,322,357]) {
+  const y=x<300?491:501;
+  glow(x+7,y+10,41,'#ff912288','#ff910000');
+  g.fillStyle='#ffcb70';g.fillRect(x,y,15,21);
+  g.fillStyle='#663723';g.fillRect(x+7,y,1.5,22);g.fillRect(x,y+9,15,1.5);
+ }
+ shape('#31517a',0,553,206,529,376,540,499,568,355,567,165,626,0,673);
+ glow(267,534,70,'#f9a34460','#faab5200');
+ for(const [x,y,h] of [[160,566,225],[402,561,103],[477,580,97],[76,624,340],[1156,593,145],[1240,623,323],[1080,601,79]]) fir(x,y,h,'#071933');
+ shape('#0a1832',0,596,90,568,244,595,411,629,505,661,741,674,1008,646,1204,595,1280,593,1280,720,0,720);
+ for(let i=0;i<45;i++) {
+  const x=random()*1280;
+  fir(x,729,18+random()*230*Math.pow(Math.abs(x-700)/700,2),'#060f25');
+ }
+ fir(10,710,502,'#050f22');fir(1290,704,404,'#050f22');
+}
+winterBackdrop(document.getElementById('landscape'));
 </script>
 </body>
 </html>

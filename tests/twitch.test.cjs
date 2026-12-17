@@ -19,7 +19,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function environment() {
  const requests=[],sockets=[],timers=new Map(),storage=new Map(),elements={};
  const el=id=>elements[id]??={
-  value:'',options:[],scrollIntoView(){},
+  value:'',options:[],scrollIntoView(){},addEventListener(){},
   replaceChildren(...opts){this.options=opts;this.value=opts[0]?.value || '';},
   add(option){this.options.push(option);}
  };
@@ -213,5 +213,100 @@ test('Несовпадение канала или разрешений блок
   await page.setupTwitch(()=>{});
   assert.equal(sockets.length,0);
   assert.equal(storage.size,0);
+ }
+});
+
+// Загружаем реальный скрипт конструктора и обрабатываем ответ Twitch в одной вкладке.
+function constructorPage(suffix='',settings='') {
+ const env=environment();
+ const {page,el,storage}=env;
+ const buttons=['burgers','seal'].map(effect=>Object.assign(el(effect),{dataset:{effect}}));
+ const dynamic=new Map();
+ function control(){
+  return {
+   style:{setProperty(){}},addEventListener(){},
+   append(...children){for(const node of children) dynamic.set(node.id,node);}
+  };
+ }
+ page.document.getElementById=id=>dynamic.get(id) || el(id);
+ page.document.createElement=control;
+ page.document.querySelectorAll=selector=>selector==='[data-effect]'?buttons:[];
+ page.document.head={append(script){env.module=script;}};
+ for(const id of ['snowControls','windControls','treeControls']) el(id).append=control().append;
+ for(const id of ['preview','copy']) el(id).classList={toggle(){}};
+ el('preview').getBoundingClientRect=()=>({top:0,bottom:400});
+ el('zoom').setAttribute=()=>{};
+ el('snowmanStyle').value='standard';
+ el('treeStart').defaultValue=el('treeStart').value='09:00';
+ el('treeEnd').defaultValue=el('treeEnd').value='14:00';
+ page.history={replaceState(a,b,url){page.location=new URL(url,site);}};
+ page.location=new URL(site+suffix);
+ if(settings) storage.set('snow.oauth',JSON.stringify({
+  at:page.now,state:'nonce',clientId:auth.clientId,redirect:site,settings
+ }));
+ page.window=page.parent=page;
+ page.open=url=>{env.opened=url;};
+ vm.runInContext(builder,page);
+ return env;
+}
+
+test('Вход обновляет единственный адрес, сброс и демонстрация не отключают награды',async()=>{
+ assert.equal(html.match(/id="url"/g)?.length,1);
+ assert.equal(html.match(/id="copy"/g)?.length,1);
+ assert.ok(!html.includes('copySource'));
+ const env=constructorPage('#access_token=example-access&state=nonce','?density=2.2&treeSize=47&snowmen=1');
+ const {el,fire,page}=env;
+ const source=()=>new URL(el('url').value);
+ assert.equal(el('copy').disabled,true);
+ assert.equal(el('url').value,'');
+ await env.module.onload();
+ assert.equal(el('copy').disabled,false);
+ assert.equal(el('account').hidden,false);
+ assert.equal(el('loginForm').hidden,true);
+ assert.equal(el('rewardMode').hidden,false);
+ assert.equal(el('bindings').hidden,false);
+ assert.equal(source().searchParams.get('density'),'2.2');
+ assert.equal(source().searchParams.get('treeSize'),'47');
+ assert.equal(source().searchParams.get('twitch'),'1');
+ assert.ok(!source().href.includes(auth.access));
+ el('burgersReward').value='A';el('burgersReward').onchange();
+ el('play').onclick();
+ await fire(150);
+ const preview=new URL(el('frame').src);
+ assert.equal(preview.searchParams.get('demo'),'25');
+ assert.equal(preview.searchParams.has('twitch'),false);
+ assert.equal(source().searchParams.has('demo'),false);
+ el('reset').onclick();
+ assert.equal(source().searchParams.get('density'),'1');
+ assert.equal(source().searchParams.get('treeSize'),'65');
+ assert.deepEqual(source().searchParams.getAll('twitch'),['1']);
+ assert.equal(el('burgersReward').value,'A');
+ el('open').onclick();
+ await el('copy').onclick();
+ assert.equal(env.opened,source().href);
+ assert.equal(page.clipboard,source().href);
+ el('forgetLogin').onclick();
+ assert.ok(!page.location.searchParams.has('twitch'));
+ assert.equal(el('account').hidden,true);
+ assert.equal(el('rewardMode').hidden,true);
+ assert.ok(!source().searchParams.has('twitch'));
+});
+
+test('До входа и после ошибки остаётся обычная ссылка. Старый режим twitch=1 сохранён',async()=>{
+ for(const [suffix,enabled] of [['',false],['#access_token=bad&state=other',false],['?twitch=1',true]]) {
+  const {module,el,page}=constructorPage(suffix);
+  await module.onload();
+  assert.equal(el('rewardMode').hidden,!enabled);
+  assert.equal(el('copy').disabled,false);
+  await el('copy').onclick();
+  assert.equal(new URL(page.clipboard).searchParams.has('twitch'),enabled);
+  assert.ok(!page.clipboard.includes('access_token'));
+  el('treeEnd').value='08:30';
+  vm.runInContext('refresh()',page);
+  assert.equal(el('copy').disabled,true);
+  assert.equal(el('open').disabled,true);
+  assert.equal(el('url').value,'');
+  el('reset').onclick();
+  assert.equal(new URL(el('url').value).searchParams.has('twitch'),enabled);
  }
 });

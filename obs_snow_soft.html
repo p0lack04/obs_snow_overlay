@@ -23,7 +23,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
  <small>Эта панель видна в кадре. Настрой до эфира.</small>
  <p id="twStatus" role="status">Загрузка…</p>
  <div id="twStart">
-  <p>Войди через Twitch в конструкторе и нажми «Скопировать подключение».</p>
+  <p>Войди через Twitch в конструкторе и нажми «Передать награды в OBS».</p>
   <label>Зашифрованные данные из конструктора
    <input id="twData" autocomplete="off" spellcheck="false" type="password" placeholder="Вставь сюда с помощью Ctrl+V">
   </label>
@@ -952,7 +952,7 @@ if(p.get('twitch')==='1' && window.parent===window && location.protocol==='https
   if(panel.hidden && (e.code==='KeyT' || /^[tе]$/i.test(e.key))) show();
  });
  const script=document.createElement('script');
- script.src='twitch.js?v=d856ff44';
+ script.src='twitch.js?v=2c6ad770';
  script.onload=()=>setupTwitch(triggerReward);
  script.onerror=()=>{document.getElementById('twStatus').textContent='Не удалось загрузить модуль Twitch. Обнови источник в OBS.';};
  document.head.append(script);

@@ -84,7 +84,7 @@ async function twAuthorization(clientId,publicClient,redirect,settings) {
  return 'https://id.twitch.tv/oauth2/authorize?'+query;
 }
 
-function setupTwitchLogin(callback,sourceUrl) {
+function setupTwitchLogin(callback,sourceUrl,onSession=()=>{}) {
  const el=twEl;
  const redirect=new URL('./',location.href).href;
  const status=msg=>{el('loginStatus').textContent=msg;};
@@ -118,7 +118,8 @@ function setupTwitchLogin(callback,sourceUrl) {
   burgers.replaceChildren(); seal.replaceChildren();
   el('bindings').hidden=true;
   el('loginForm').hidden=false;
-  status('Вход в этой вкладке завершён. Подключение в OBS сохраняется.');
+  onSession(null);
+  status('Вход на сайте завершён. Подключение в OBS сохраняется.');
  }
  el('forgetLogin').onclick=logout;
  function checkSelection() {
@@ -152,18 +153,14 @@ function setupTwitchLogin(callback,sourceUrl) {
   } finally {el('reloadRewards').disabled=false;}
  }
  el('reloadRewards').onclick=rewards;
- el('copySource').onclick=async()=>{
-  clearPacket();
-  const url=sourceUrl();
-  if(!url) return notice('Проверь настройки времени ёлки.');
-  try {
-   await navigator.clipboard.writeText(url);
-   notice('Ссылка скопирована. Вставь её в источник «Браузер» в OBS.');
-  } catch {el('url').select();notice('Скопируй выделенную ссылку для OBS вручную.');}
- };
+ // Если вместо пакета в буфере уже ссылка, прежний код только запутает.
+ const clearVisiblePacket=()=>{if(!el('pairInfo').hidden) clearPacket();};
+ el('copy').addEventListener('click',clearVisiblePacket);
+ el('url').addEventListener('copy',clearVisiblePacket);
  el('pack').onclick=async()=>{
   if(!auth || burgers.value===seal.value) return;
   const current=auth;
+  if(!sourceUrl()) return notice('Проверь время активности ёлки.');
   clearPacket();
   el('pack').disabled=true;
   try {
@@ -172,10 +169,10 @@ function setupTwitchLogin(callback,sourceUrl) {
    el('pairCode').textContent=pin.match(/.{4}/g).join(' ');
    el('pairInfo').hidden=false;
    el('manualPack').hidden=true;
-   expirePacket=setTimeout(()=>{clearPacket();notice('Код истёк. Скопируй подключение заново.');},TW_LIFETIME);
+   expirePacket=setTimeout(()=>{clearPacket();notice('Код истёк. Нажми «Передать награды в OBS» ещё раз.');},TW_LIFETIME);
    try {
     await navigator.clipboard.writeText(packet);
-    notice('Подключение скопировано. Сначала вставь его в OBS, затем введи код.');
+    notice('Данные подключения скопированы.');
    } catch {
     const box=el('manualPack');
     box.value=packet;box.hidden=false;box.select();
@@ -195,7 +192,7 @@ function setupTwitchLogin(callback,sourceUrl) {
  el('clientType').value=pending.verifier?'public':'confidential';
  if(result.has('error')) {status('Twitch не подтвердил вход. Проверь разрешение и адрес возврата.');return;}
  el('loginForm').hidden=true;
- status('Проверка канала…');
+ status('');
  async function finish() {
   try {
    const {clientId,verifier}=pending;
@@ -208,7 +205,8 @@ function setupTwitchLogin(callback,sourceUrl) {
    const session={clientId,access:tokens.access_token,refresh:tokens.refresh_token};
    const profile=await twValidate(session);
    auth={...session,userId:profile.user_id};
-   status('Канал @'+profile.login+' · Доступ к наградам подтверждён');
+   onSession(profile.login);
+   status('');
    el('bindings').hidden=false;
    el('pack').disabled=true;
    // После передачи в OBS вкладка больше не нужна. Не храним авторизацию сайта на диске.
@@ -397,7 +395,7 @@ function setupTwitch(play) {
    data.value=pin.value='';
    await start(session);
   } catch(error) {
-   status(error.message==='expired'?'Код истёк. Скопируй подключение заново.':'Проверь данные из буфера обмена и 16 цифр кода.');
+   status(error.message==='expired'?'Код истёк. Нажми «Передать награды в OBS» ещё раз.':'Проверь данные из буфера обмена и 16 цифр кода.');
   } finally {el('twLogin').disabled=false;}
  };
  let stored;
