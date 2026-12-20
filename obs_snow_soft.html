@@ -43,14 +43,15 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 'use strict';
 // Настройки (размеры адаптируются к разрешению OBS).
 const settings={density:1,maxHeight:5,windEvery:30,windDuration:5,windPower:1,opacity:1,snowmen:0,snowmanStyle:'standard',
- tree:1,treeSize:65,treeStart:'09:00',treeEnd:'14:00' // МСК+2 (UTC+05:00)
+ tree:1,treeSize:65,treeStart:'09:00',treeEnd:'14:00', // МСК+2 (UTC+05:00)
+ treeBuild:'',treeDecor:'',treeGifts:'',treeUntil:'',giftCount:8 // Своё расписание из конструктора
 };
 // Необязательные параметры URL: ?density=1.5&windEvery=45&maxHeight=7
 const p=new URLSearchParams(location.search);
 for(const [k,min,max] of [['density',.1,3],['maxHeight',1,20],['windEvery',8,300],['windDuration',2,15],['windPower',.25,2],['opacity',.1,1],['treeSize',30,100]]){const v=p.get(k);if(v!==null&&v.trim()!==''&&Number.isFinite(+v))settings[k]=Math.max(min,Math.min(max,+v));}
 if(p.has('snowmen'))settings.snowmen=p.get('snowmen')==='1'?1:0;
 if (['0','1'].includes(p.get('tree'))) settings.tree = Number(p.get('tree'));
-for (const key of ['treeStart','treeEnd']) if(p.has(key)) settings[key] = p.get(key);
+for (const key of ['treeStart','treeEnd','treeBuild','treeDecor','treeGifts','treeUntil','giftCount']) if(p.has(key)) settings[key] = p.get(key);
 const styles=['standard','valorant','dota'];
 if(['standard','valorant','dota','random'].includes(p.get('snowmanStyle')))settings.snowmanStyle=p.get('snowmanStyle');
 if(!['standard','valorant','dota','random'].includes(settings.snowmanStyle))settings.snowmanStyle='standard';
@@ -101,59 +102,162 @@ if(e>0){for(let i=0;i<n;i++){const old=bank[i];bank[i]=Math.max(0,old-(cap*.48+o
 smoothTime+=dt;if(smoothTime>.075){smoothTime=0;for(let i=0;i<n;i++)scratch[i]=bank[i]*.78+(bank[Math.max(0,i-1)]+bank[Math.min(n-1,i+1)])*.11;[bank,scratch]=[scratch,bank];}
 for(let i=spray.length-1;i>=0;i--){const f=spray[i];f.life-=dt;f.x+=f.vx*dt;f.y+=f.vy*dt;f.vx+=wind*85*S*dt;f.vy+=35*S*dt;if(f.life<=0||f.x<-30*S||f.x>W+30*S||f.y>H+20*S)spray.splice(i,1);}}
 
-// Декабрьская сцена. Календарь использует абсолютное время, а не возраст источника OBS.
-function winterSchedule(start, end) {
+// Календарь использует абсолютное время, а не возраст источника OBS.
+function winterSchedule(start, end, options = {}) {
  const valid = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
  if (!valid(start) || !valid(end) || start >= end) [start, end] = ['09:00', '14:00'];
  const seconds = value => Number(value.slice(0, 2)) * 3600 + Number(value.slice(3)) * 60;
- const from = seconds(start), duration = seconds(end) - from;
  const offset = 5 * 3600; // МСК+2 (UTC+05:00)
+ const dayMs = 86400000;
  const tier = index => ({kind:'tier', index});
  const lights = (y, width) => ({kind:'lights', y, width});
  const ball = (x, y, color) => ({kind:'ball', x, y, color});
  const gift = (x, y, w, h, color) => ({kind:'gift', x, y, w, h, color});
  // Координаты в системе ёлки. У коробок y — основание, у шаров — центр.
- const plan = {
-  21: [{kind:'stand'}, tier(0), tier(1), tier(2)],
-  22: [tier(3), tier(4), tier(5), {kind:'reveal'}],
-  23: [ball(-74,-66,0), ball(60,-55,1), ball(-10,-50,2), lights(-89,87),
-       ball(36,-104,0), ball(-46,-100,1), ball(20,-68,3)],
-  24: [lights(-134,74), ball(59,-139,2), ball(-20,-129,0), ball(-50,-166,3),
-       lights(-174,57), ball(18,-151,1), ball(-14,-181,2)],
-  25: [ball(40,-188,0), ball(-29,-208,1), lights(-218,39), ball(13,-212,3),
-       ball(-7,-238,0), ball(18,-247,2), {kind:'star', x:0, y:-293}],
-  28: [gift(-61,1,34,27,0), gift(61,1,33,26,1), gift(1,4,36,31,3)],
-  29: [gift(-27,4,26,23,2), gift(32,5,24,21,0), gift(91,5,23,17,3)],
-  30: [gift(-91,5,22,18,1), gift(61,-25,24,19,2), gift(-61,-26,21,17,3)],
-  31: [gift(1,-27,24,20,0), gift(-43,11,21,15,1), gift(46,12,22,16,2)]
- };
- const days = {};
- // Первый результат вскоре после старта, последний — к 13:00 при 09:00–14:00.
- // Сжимаем хореографию и для очень коротких пользовательских интервалов.
- for (const [day, jobs] of Object.entries(plan)) {
-  const first = Math.min(12, duration * .16);
-  const step = (duration * .8 - first) / (jobs.length - 1);
-  const lead = Math.min(12, step * .58, first);
-  days[day] = jobs.map((job, i) => ({...job, day:+day, at:first + i * step, lead}));
+ const build = [{kind:'stand'}, tier(0), tier(1), tier(2), tier(3), tier(4), tier(5), {kind:'reveal'}];
+ const decorate = [
+  ball(-74,-66,0), ball(60,-55,1), ball(-10,-50,2), lights(-89,87),
+  ball(36,-104,0), ball(-46,-100,1), ball(20,-68,3),
+  lights(-134,74), ball(59,-139,2), ball(-20,-129,0), ball(-50,-166,3),
+  lights(-174,57), ball(18,-151,1), ball(-14,-181,2),
+  ball(40,-188,0), ball(-29,-208,1), lights(-218,39), ball(13,-212,3),
+  ball(-7,-238,0), ball(18,-247,2), {kind:'star', x:0, y:-293}
+ ];
+ const parcels = [
+  gift(-61,1,34,27,0), gift(61,1,33,26,1), gift(1,4,36,31,3),
+  gift(-27,4,26,23,2), gift(32,5,24,21,0), gift(91,5,23,17,3),
+  gift(-91,5,22,18,1), gift(61,-25,24,19,2), gift(-61,-26,21,17,3),
+  gift(1,-27,24,20,0), gift(-43,11,21,15,1), gift(46,12,22,16,2)
+ ];
+ const keys = ['treeBuild','treeDecor','treeGifts'];
+ const tasks = {treeBuild:build,treeDecor:decorate};
+ function dateIndex(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+  const ms = Date.parse(value+'T00:00:00Z');
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===value ? ms/dayMs : NaN;
  }
- const all = Object.values(days).flat();
+ // Один этап задаёт диапазон дат и ежедневную смену. Смежные смены могут
+ // делить границу. Повреждённую ссылку целиком заменяем обычным календарём.
+ function readPlan() {
+  const stages = [];
+  for (const key of keys) {
+   const value = options[key];
+   if (value === 'off') continue;
+   if (typeof value !== 'string') return null;
+   const parts = /^([^T]+)T([^_]+)_([^T]+)T(.+)$/.exec(value);
+   if (!parts) return null;
+   const [,a,from,b,to] = parts, first = dateIndex(a), last = dateIndex(b);
+   if (!(first<=last) || !valid(from) || !valid(to) || from>=to) return null;
+   const stage = {key,first,last,from:seconds(from),to:seconds(to)};
+   const prev = stages[stages.length-1];
+   if (prev && (prev.last>first || (prev.last===first && prev.to>stage.from))) return null;
+   stages.push(stage);
+  }
+  if (!stages.length) return null;
+  const last = stages[stages.length-1].last;
+  const until = options.treeUntil ? dateIndex(options.treeUntil) : last;
+  const count = Number(options.giftCount ?? 8);
+  if (!(until>=last) || !Number.isInteger(count) || count<1 || count>24) return null;
+  return {stages,until,count};
+ }
+ const custom = readPlan();
+ const {stages,until,count} = custom || {
+  stages:[[21,22],[23,25],[28,31]].map(([first,last],i) =>
+   ({key:keys[i],first,last,from:seconds(start),to:seconds(end)})),
+  until:31, count:3
+ };
+ const gifts = stages.find(s=>s.key==='treeGifts');
+ const total = gifts ? (gifts.last-gifts.first+1)*count : 0;
+ // Для длинных серий складываем коробки рядами. После заполнения площадки
+ // новая коробка занимает место самой старой. Число объектов в кадре ограничено.
+ const capacity = 60;
+ function giftAt(i) {
+  if (total<=parcels.length) return parcels[i];
+  const cols = Math.min(12,Math.max(8,Math.ceil(total/4)));
+  const slot = i%capacity, row = Math.floor(slot/cols);
+  const x = ((slot%cols)-(cols-1)/2)*216/cols;
+  const h = Math.min(20, 86/Math.ceil(Math.min(total,capacity)/cols));
+  return gift(x,6-row*h,184/cols,h,(i+row+Math.floor(i/capacity))%4);
+ }
+ function portion(stage,day) {
+  const days = stage.last-stage.first+1;
+  const n = Math.max(0,Math.min(day-stage.first,days));
+  if (stage===gifts) return n*count;
+  const size = tasks[stage.key].length;
+  // Даже при длинном этапе первое и последнее действия остаются на его границах.
+  if (n===0 || n===days) return n===0 ? 0 : size;
+  return Math.min(size-1,Math.max(1,Math.round(size*n/days)));
+ }
+ function shift(stage,day) {
+  const duration = stage.to-stage.from;
+  const lo = portion(stage,day), size = portion(stage,day+1)-lo;
+  const items = stage===gifts ? Array.from({length:size},(_,i)=>giftAt(lo+i)) :
+   tasks[stage.key].slice(lo,lo+size);
+  // Старый календарь заканчивает изменения к 80% смены. В своём расписании
+  // подарки кладут по одному в середине равных интервалов, до конца эфира.
+  const evenly = custom && stage===gifts;
+  const first = evenly ? duration/(2*size) : Math.min(12,duration*.16);
+  const last = custom ? duration-first/2 : duration*.8;
+  const step = evenly ? duration/size : (last-first)/Math.max(1,size-1);
+  const lead = Math.min(12,step*.58,first);
+  return items.map((item,i)=>({
+   item,at:size===1 && day===stage.last && stage!==gifts ? last : first+i*step,lead
+  }));
+ }
+ // Рассчитываем только текущий день, даже если в ссылке несколько лет.
+ function dayPlan(day) {
+  const done = [], windows = [];
+  if (stages[0].key!=='treeBuild') done.push(...build);
+  if (stages[0]===gifts) done.push(...decorate);
+  const skipDecor = gifts && stages.length===2 && stages[0].key==='treeBuild';
+  let previousGifts = 0;
+  for (const stage of stages) {
+   if (day<stage.first) break;
+   const prior = portion(stage,day);
+   if (stage===gifts) {
+    if (skipDecor && day>stage.first) done.push(...decorate);
+    previousGifts = prior;
+    for (let i=Math.max(0,prior-capacity);i<prior;i++) done.push(giftAt(i));
+   } else {
+    done.push(...tasks[stage.key].slice(0,prior));
+   }
+   if (day<=stage.last) windows.push({...stage,jobs:shift(stage,day)});
+  }
+  return {day,done,windows,previousGifts,skipDecor:skipDecor && day===gifts.first};
+ }
+ let cache;
  function at(ms) {
-  const local = new Date(ms + offset * 1000), day = local.getUTCDate();
-  if (local.getUTCMonth() !== 11 || day < 21 || day > 31) return null;
-  const elapsed = local.getUTCHours()*3600 + local.getUTCMinutes()*60 +
-                  local.getUTCSeconds() + local.getUTCMilliseconds()/1000 - from;
-  const active = !!days[day] && elapsed >= 0 && elapsed < duration;
-  const done = all.filter(job => job.day < day || (job.day === day && job.at <= elapsed));
-  const result = {day, elapsed, active, done};
+  const local = new Date(ms + offset*1000), day = local.getUTCDate();
+  const index = custom ? Math.floor(local.getTime()/dayMs) : day;
+  if ((!custom && local.getUTCMonth()!==11) || index<stages[0].first || index>until) return null;
+  if (cache?.day!==index) cache = dayPlan(index);
+  const time = local.getUTCHours()*3600 + local.getUTCMinutes()*60 +
+               local.getUTCSeconds() + local.getUTCMilliseconds()/1000;
+  const done = cache.done.slice();
+  let active, delivered = cache.previousGifts;
+  for (const window of cache.windows) {
+   if (time<window.from) break;
+   if (window.key==='treeGifts' && cache.skipDecor) done.push(...decorate);
+   for (const job of window.jobs) {
+    if (job.at>time-window.from) break;
+    if (job.item.kind==='gift') {
+     delivered++;
+     if (delivered>capacity) done.splice(build.length+decorate.length,1);
+    }
+    done.push(job.item);
+   }
+   if (time<window.to) {active=window;break;}
+  }
+  const elapsed = time-(active?.from ?? stages[0].from);
+  const result = {day,elapsed,active:!!active,stage:active?.key,done,delivered};
   if (!active) return result;
-  // Между установками эльфы расправляют ветви, полируют шары и носят посылки.
   // Целое число проходов между событиями исключает скачки при смене задания.
-  let previous = 0, next = duration;
-  for (const job of days[day]) {
+  let previous = 0, next = active.to-active.from;
+  for (const job of active.jobs) {
    const begin = job.at - job.lead, finish = job.at + job.lead * .5;
    if (elapsed < begin) { next = begin; break; }
    if (elapsed < finish) {
-    return {...result, job, u:(elapsed - begin) / (finish - begin)};
+    return {...result, job:job.item, u:(elapsed - begin) / (finish - begin)};
    }
    previous = finish;
   }
@@ -161,20 +265,56 @@ function winterSchedule(start, end) {
   const phase = (elapsed - previous) / span * Math.max(1, Math.round(span / 22));
   return {...result, cycle:Math.floor(phase), u:phase % 1};
  }
- // Демо разрешено только внутри предпросмотра, без подмены системных часов.
- function demoStart(day) {
-  const jobs = days[day];
-  const job = jobs && jobs[({21:2,22:3,23:4,24:4,25:6})[day] ?? 2];
-  return (Date.UTC(2026, 11, day) + (from - offset + (job ? job.at - job.lead : 0)) * 1000);
+ function demoStart(value) {
+  if (!custom) {
+   const day = Number(value);
+   if (!Number.isInteger(day) || day<21 || day>31) return null;
+   const jobs = dayPlan(day).windows[0]?.jobs;
+   const job = jobs?.[({21:2,22:3,23:4,24:4,25:6})[day] ?? 2];
+   return Date.UTC(2026,11,day)+(seconds(start)-offset+(job ? job.at-job.lead : 0))*1000;
+  }
+  const last = stages[stages.length-1];
+  if (value==='complete') return last.last*dayMs+(last.to-offset)*1000;
+  const targets = {build:[0,2],reveal:[0,build.length-1],ball:[1,0],lights:[1,3],
+                   star:[1,decorate.length-1],gift:[2,0],lastGift:[2,total-1]};
+  if (!Object.hasOwn(targets,value)) return null;
+  const [id,index] = targets[value], stage = stages.find(s=>s.key===keys[id]);
+  if (!stage) return null;
+  // Ищем день конкретного действия по накопленному прогрессу этапа.
+  let a=stage.first, b=stage.last;
+  while (a<b) {
+   const mid = Math.floor((a+b)/2);
+   if (portion(stage,mid+1)>index) b=mid;
+   else a=mid+1;
+  }
+  const job = shift(stage,a)[index-portion(stage,a)];
+  return a*dayMs+(stage.from-offset+job.at-job.lead)*1000;
  }
- return {at, demoStart};
+ // Пропускаем паузы только в ускоренном предпросмотре одного стрима.
+ // Каждое действие проходит свою обычную траекторию за 1,5 секунды.
+ function streamDemo() {
+  const day = stages[0].first;
+  if (!custom || stages.some(s=>s.first!==day || s.last!==day)) return null;
+  const events = dayPlan(day).windows.flatMap(w=>w.jobs.map(job=>({
+   start:day*dayMs+(w.from-offset+job.at-job.lead)*1000, span:job.lead*1500
+  })));
+  const finalState = at(demoStart('complete'));
+  return elapsed=>{
+   const position = elapsed/1500, event = events[Math.floor(position)];
+   if (!event) return finalState;
+   const state = at(event.start+(position%1)*event.span);
+   state.elapsed = elapsed/1000;
+   return state;
+  };
+ }
+ return {at,demoStart,streamDemo,custom:!!custom};
 }
 
 function createWinterScene() {
- const schedule = winterSchedule(settings.treeStart, settings.treeEnd);
- const demo = window.parent !== window ? Number(p.get('demo')) : 0;
- const preview = demo >= 21 && demo <= 31 && Number.isInteger(demo);
- const epoch = preview ? schedule.demoStart(demo) : 0;
+ const schedule = winterSchedule(settings.treeStart, settings.treeEnd, settings);
+ const demo = window.parent!==window ? p.get('demo') : null;
+ const fast = demo==='stream' ? schedule.streamDemo() : null;
+ const epoch = fast ? 0 : demo ? schedule.demoStart(demo) : null;
  const started = performance.now();
  const layer = document.createElement('canvas'), base = document.createElement('canvas');
  let g = layer.getContext('2d');
@@ -368,7 +508,7 @@ function createWinterScene() {
   const installing = s.job?.kind==='tier';
   const progress = installing ? ease(s.u,.35,2/3) : 0;
   let x = 70*Math.cos(t*.32);
-  let y = -6-(.5+.5*Math.sin(t*.68))*(s.day===21?92:161);
+  let y = -6-(.5+.5*Math.sin(t*.68))*(s.done.some(j=>j.kind==='tier' && j.index>=2)?161:92);
   if (installing) {
    const [top,w,h] = tiers[s.job.index];
    const level = top + h;
@@ -553,7 +693,9 @@ function createWinterScene() {
    for (const side of [-1,1]) fly(s,side,t,job);
    return;
   }
-  const carrying = covered || s.day>=28;
+  // Между доставками эльфы поправляют украшения. Коробка появляется
+  // в руках только при настоящей доставке по своему расписанию.
+  const carrying = covered || job?.kind==='gift' || (s.stage==='treeGifts' && !schedule.custom);
   const ornaments = carrying ? [] : s.done.filter(j=>j.kind==='ball');
   const current = job || (ornaments.length ? ornaments[cycle%ornaments.length] : null);
   // Дальние коробки несут через всю сцену, чтобы было видно доставку.
@@ -606,16 +748,17 @@ function createWinterScene() {
   }
   crew(s,s.elapsed,!open);
  }
- let lastRender = -Infinity, visible = false, moving = false, progress = -1;
+ let lastRender = -Infinity, visible = false, moving = false, progress = -1, delivered = 0;
  function draw() {
-  const now = preview ? epoch + performance.now() - started : Date.now();
+  const now = epoch===null ? Date.now() : epoch + performance.now() - started;
   const k = scale(), dpr = canvas.width/W;
   if(!k || !dpr) return;
   const width = Math.ceil((left+right)*k*dpr), height = Math.ceil((above+below)*k*dpr);
   const resized = layer.width!==width || layer.height!==height;
   if((visible && resized) || now < lastRender || now-lastRender >= (moving ? 33 : 250)) {
-   const s = schedule.at(now);
-   const rebuild = resized || !visible || s?.done.length!==progress || now<lastRender;
+   const s = fast ? fast(now) : schedule.at(now);
+   const rebuild = resized || !visible || s?.done.length!==progress ||
+                   s?.delivered!==delivered || now<lastRender;
    const redraw = rebuild || moving || s?.active;
    visible = !!s;
    moving = !!s?.active;
@@ -624,6 +767,7 @@ function createWinterScene() {
     if(resized) {layer.width=base.width=width; layer.height=base.height=height;}
     render(s,k*dpr,rebuild);
     progress = s.job?.kind==='reveal' ? -1 : s.done.length;
+    delivered = s.delivered;
    }
   }
   if (visible) ctx.drawImage(layer,W-width/dpr,H-height/dpr,width/dpr,height/dpr);

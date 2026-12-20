@@ -233,6 +233,7 @@ function constructorPage(suffix='',settings='') {
  page.document.querySelectorAll=selector=>selector==='[data-effect]'?buttons:[];
  page.document.head={append(script){env.module=script;}};
  for(const id of ['snowControls','windControls','treeControls']) el(id).append=control().append;
+ for(const id of ['giftCount','streamBar']) el(id).style={setProperty(){}};
  for(const id of ['preview','copy']) el(id).classList={toggle(){}};
  el('preview').getBoundingClientRect=()=>({top:0,bottom:400});
  el('zoom').setAttribute=()=>{};
@@ -309,4 +310,72 @@ test('До входа и после ошибки остаётся обычная
   el('reset').onclick();
   assert.equal(new URL(el('url').value).searchParams.has('twitch'),enabled);
  }
+});
+
+test('Один стрим переносится через вход Twitch, демонстрация остаётся только в конструкторе',async()=>{
+ const editor=constructorPage('?treeMode=stream&treeDate=2026-12-21&demo=stream');
+ const {el}=editor;
+ assert.equal(el('treeSection').open,true);
+ assert.equal(el('treeMode').value,'stream');
+ assert.equal(el('decorStart').value,'09:15');
+ assert.equal(el('giftsStart').value,'10:00');
+ assert.equal(el('cadence').textContent,'Интервал 30 мин · 10:15–13:45');
+ const source=new URL(el('url').value);
+ await editor.fire(150);
+ assert.equal(new URL(el('frame').src).searchParams.get('demo'),'stream');
+ assert.ok(!source.searchParams.has('demo'));
+ const login=constructorPage('#access_token=example-access&state=nonce',source.search);
+ await login.module.onload();
+ const after=new URL(login.el('url').value);
+ assert.equal(after.searchParams.get('twitch'),'1');
+ after.searchParams.delete('twitch');
+ assert.equal(after.href,source.href);
+ assert.equal(login.el('treeDate').value,'2026-12-21');
+ assert.equal(login.el('demo').value,'');
+ login.el('reset').onclick();
+ const reset=new URL(login.el('url').value);
+ assert.ok(!reset.searchParams.has('treeBuild'));
+ assert.equal(reset.searchParams.get('twitch'),'1');
+});
+
+test('Настройки этапов из конструктора управляют автономным календарём OBS',async()=>{
+ const {el,page}=constructorPage('?treeMode=stream&treeDate=2026-12-21');
+ const refresh=()=>vm.runInContext('refresh()',page);
+ el('treeMode').value='custom';
+ el('treeMode').onchange();
+ el('treeBuild').checked=false;
+ el('treeDecorFrom').value='10:00';
+ refresh();
+ assert.ok(el('copy').disabled);
+ el('treeDecorTo').value='11:00';
+ refresh();
+ assert.ok(el('timeError').textContent.includes('Подарки'));
+ assert.equal(el('url').value,'');
+ el('treeGiftsFrom').value='11:00';
+ el('treeGiftsLast').value='2026-12-22';
+ el('giftCount').value='3';
+ refresh();
+ await el('copy').onclick();
+ const source=new URL(page.clipboard);
+ assert.equal(source.searchParams.get('treeBuild'),'off');
+ assert.equal(source.searchParams.get('treeGifts'),'2026-12-21T11:00_2026-12-22T14:00');
+ assert.equal(constructorPage(source.search).el('url').value,source.href);
+ const script=read('obs_snow_soft.html').split('<script>')[1].split('</script>')[0];
+ const obs=vm.createContext({
+  location:source,URLSearchParams,performance:{now:()=>0},innerWidth:0,innerHeight:0,window:{},
+  document:{getElementById:()=>({getContext:()=>({})}),createElement:()=>({getContext:()=>({})})},
+  addEventListener(){},requestAnimationFrame(){}
+ });
+ vm.runInContext(script,obs);
+ const plan=vm.runInContext('winterSchedule(settings.treeStart,settings.treeEnd,settings)',obs);
+ assert.equal(plan.at(Date.parse('2026-12-21T10:00:00+05:00')).stage,'treeDecor');
+ assert.equal(plan.at(Date.parse('2026-12-22T11:29:59+05:00')).delivered,3);
+ assert.equal(plan.at(Date.parse('2026-12-22T11:30:00+05:00')).delivered,4);
+ el('treeUntil').value='2026-12-20';
+ vm.runInContext('manualUntil=true',page);
+ refresh();
+ assert.ok(el('copy').disabled);
+ el('tree').checked=false;
+ refresh();
+ assert.equal(new URL(el('url').value).searchParams.has('treeGifts'),false);
 });

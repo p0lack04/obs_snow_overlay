@@ -26,12 +26,17 @@ size.onchange=()=>{frame.width=size.value;};
 frame.onload=()=>{
  const page=frame.contentDocument, el=id=>page.getElementById(id);
  const failures=[];
+ let checks=0;
  // Во вложенном окне авторизация отключена. Проверяем габариты шапки без перехода на Twitch.
  el('online').hidden=true;
  el('loginForm').hidden=false;
  for(const option of size.options) {
   frame.width=option.value;
-  for(const expanded of [false,true]) {
+  for(const mode of ['','december','stream','custom']) {
+   checks++;
+   const expanded=!!mode;
+   el('treeMode').value=mode || 'december';
+   el('treeMode').onchange();
    el('treeSection').open=el('manSection').open=expanded;
    el('bindings').hidden=el('rewardMode').hidden=!expanded;
    el('loginForm').hidden=expanded;
@@ -40,18 +45,19 @@ frame.onload=()=>{
    const root=page.documentElement;
    if(root.scrollWidth>root.clientWidth || page.querySelectorAll('#url').length!==1 ||
       page.querySelectorAll('#copy').length!==1 || !el('url').value ||
-      [...page.querySelectorAll('.effects button, .bar, header .wrap, .linkRow, summary')]
+      [...page.querySelectorAll('.effects button, .bar, header .wrap, .linkRow, summary, #treeSchedule, .stage, #hours, #cadence')]
        .some(node=>node.scrollWidth>node.clientWidth+1)) {
-    failures.push(option.value+(expanded?' (раскрыто)':''));
+    failures.push(option.value+(expanded?' ('+mode+')':''));
    }
   }
  }
+ el('reset').click();
  el('treeSection').open=el('manSection').open=false;
  el('bindings').hidden=el('rewardMode').hidden=el('account').hidden=true;
  el('loginForm').hidden=false;
  size.onchange();
  document.getElementById('result').textContent=failures.length?'Проверить размеры '+failures.join(', '):
-  'Пройдено '+(2*size.options.length)+' проверок';
+  'Все '+checks+' проверки пройдены';
 };
 frame.src='../index.html';
 </script>

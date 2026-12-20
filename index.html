@@ -43,7 +43,7 @@ section,aside,.title,.tools{min-width:0}
 .card,dialog{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 20px #0000000c}
 /* Не наследуем тёмную цветовую схему в прозрачном iframe. */
 input,select,button,textarea{font:inherit;color:inherit;color-scheme:dark;min-width:0;margin:0}
-input[type=text],input[type=time],select,textarea{
+input[type=text],input[type=time],input[type=date],select,textarea{
  width:100%;border:1px solid #344359;border-radius:9px;background:var(--field);padding:9px 10px;
 }
 select{
@@ -149,7 +149,34 @@ input[role=switch]:checked::before{transform:translateX(17px);background:#102036
 #treeControls{margin-bottom:12px}
 .times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .times input{padding:7px 5px;font-variant-numeric:tabular-nums}
-#treePreview{margin-top:15px}
+#treeSchedule{border:0;padding:0;margin:0;min-width:0}
+#treeSchedule>label:not(:first-child),#hours,#deliveries{margin-top:13px}
+#treeMode{margin-top:7px}
+.zone{color:#a7c7e2;font-size:12px}
+#treeSchedule input[type=date],#treeSchedule input[type=time]{height:38px;display:block}
+#treeSchedule input::-webkit-date-and-time-value{text-align:left}
+.stage{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.stageName{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+.stageName input[type=checkbox]{width:17px;height:17px;accent-color:var(--ice);margin:0;cursor:pointer}
+.stage .times{margin-top:9px;gap:7px}
+.stage .times label{font-size:12px;color:var(--sub)}
+.stage .times input{font-size:13px;color:var(--text);margin-top:4px}
+#hours.stream label:not(:last-child)::before{
+ display:inline-block;content:'';width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--stage);
+}
+#hours label:first-child,#streamBar i:first-child{--stage:#75d7b1}
+#decorTime,#streamBar i:nth-child(2){--stage:#ffcb78}
+#giftTime,#streamBar i:last-child{--stage:#b89aff}
+#streamBar{display:grid;gap:3px;height:5px;border-radius:4px;overflow:hidden;margin-top:16px}
+#streamBar i{background:var(--stage)}
+#cadence:not(:empty){margin-top:4px;font-variant-numeric:tabular-nums}
+#treePreview{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+@media(min-width:901px){
+ main>section{position:sticky;top:14px}
+}
+@media(max-width:365px){
+ .stage label:nth-child(-n+2){grid-column:span 2}
+}
 #treePreview button{flex:1;font-size:13px;padding:0 6px}
 #treePreview .row{margin-top:10px}
 #zoom[aria-pressed=true]{color:var(--ice);border-color:var(--ice)}
@@ -396,27 +423,66 @@ input[role=switch]:checked::before{transform:translateX(17px);background:#102036
      <summary><svg class="icon pine" aria-hidden="true"><use href="#pine"/></svg> Ёлка и эльфы <svg class="icon chevron" aria-hidden="true"><use href="#v"/></svg></summary>
      <div class="groupContent">
       <div class="sliders" id="treeControls"></div>
-      <div class="label">21–31 декабря · МСК+2</div>
-      <div class="times">
-       <label>Начало<input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
-       <label>Конец<input type="time" id="treeEnd" required value="14:00" aria-describedby="timeError"></label>
-      </div>
+      <fieldset id="treeSchedule">
+       <label for="treeMode" class="row">Расписание <span class="zone">МСК+2</span></label>
+       <select id="treeMode">
+        <option value="december">21–31 декабря · ежегодно</option>
+        <option value="stream">За один стрим</option>
+        <option value="custom">Своё расписание</option>
+       </select>
+       <label id="streamDate" hidden>Дата стрима
+        <input type="date" id="treeDate" required>
+       </label>
+       <div id="hours" class="times">
+        <label><span id="startLabel">Начало</span><input type="time" id="treeStart" required value="09:00" aria-describedby="timeError"></label>
+        <label id="decorTime" hidden>Украшение с<input type="time" id="decorStart" required value="09:15"></label>
+        <label id="giftTime" hidden>Подарки с<input type="time" id="giftsStart" required value="10:00"></label>
+        <label><span id="endLabel">Конец</span><input type="time" id="treeEnd" required value="14:00" aria-describedby="timeError"></label>
+       </div>
+       <div id="streamBar" aria-hidden="true" hidden><i></i><i></i><i></i></div>
+       <div id="stages" hidden>
+        <p class="note">Для каждого этапа выбери даты и часы работы в эти дни. Можно указать один и тот же день.</p>
+        <div class="stage">
+         <label class="stageName"><input type="checkbox" id="treeBuild" checked> Сборка</label>
+         <div class="times" id="treeBuildFields" role="group" aria-label="Сборка">
+          <label>Первый день<input type="date" id="treeBuildFirst" required></label>
+          <label>Последний день<input type="date" id="treeBuildLast" required></label>
+          <label>Начало<input type="time" id="treeBuildFrom" required></label>
+          <label>Конец<input type="time" id="treeBuildTo" required></label>
+         </div>
+        </div>
+        <div class="stage">
+         <label class="stageName"><input type="checkbox" id="treeDecor" checked> Украшение</label>
+         <div class="times" id="treeDecorFields" role="group" aria-label="Украшение">
+          <label>Первый день<input type="date" id="treeDecorFirst" required></label>
+          <label>Последний день<input type="date" id="treeDecorLast" required></label>
+          <label>Начало<input type="time" id="treeDecorFrom" required></label>
+          <label>Конец<input type="time" id="treeDecorTo" required></label>
+         </div>
+        </div>
+        <div class="stage">
+         <label class="stageName"><input type="checkbox" id="treeGifts" checked> Подарки</label>
+         <div class="times" id="treeGiftsFields" role="group" aria-label="Подарки">
+          <label>Первый день<input type="date" id="treeGiftsFirst" required></label>
+          <label>Последний день<input type="date" id="treeGiftsLast" required></label>
+          <label>Начало<input type="time" id="treeGiftsFrom" required></label>
+          <label>Конец<input type="time" id="treeGiftsTo" required></label>
+         </div>
+        </div>
+       </div>
+       <div id="deliveries" class="sliders" hidden>
+        <label for="giftCount">Подарков за стрим <output id="giftCountValue" for="giftCount"></output></label>
+        <input type="range" min="1" max="24" id="giftCount" value="8" aria-describedby="cadence">
+        <p class="note" id="cadence"></p>
+       </div>
+       <label id="untilField" hidden>Последний день показа ёлки
+        <input type="date" id="treeUntil" required>
+       </label>
+      </fieldset>
       <p class="note" id="timeError" role="alert"></p>
       <div id="treePreview">
-       <label>Дата предпросмотра
-        <select id="demo">
-         <option value="">По текущему времени</option>
-         <option value="21">21 декабря · Сборка</option>
-         <option value="22">22 декабря · Открытие ширмы</option>
-         <option value="23">23 декабря · Игрушки</option>
-         <option value="24">24 декабря · Гирлянда</option>
-         <option value="25">25 декабря · Звезда</option>
-         <option value="26">26–27 декабря · Готовая ёлка</option>
-         <option value="28">28 декабря · Первые подарки</option>
-         <option value="29">29 декабря · Подарки</option>
-         <option value="30">30 декабря · Подарки</option>
-         <option value="31">31 декабря · Последний подарок</option>
-        </select>
+       <label>Предпросмотр ёлки
+        <select id="demo"></select>
        </label>
        <div class="row">
         <button id="play">Проверить ёлку</button>
@@ -535,21 +601,224 @@ if(['standard','valorant','dota','random'].includes(params.get('snowmanStyle')))
 for(const field of [start,end]) {
  const value=params.get(field.id);
  if(/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) field.value=value;
- field.addEventListener('input',refresh);
 }
 for(const id of ['tree','snowmen','snowmanStyle','demo']) $(id).addEventListener('change',refresh);
 $('snowmen').addEventListener('change',()=>{$('manSection').open=$('snowmen').checked;});
 
+const mode=$('treeMode'), date=$('treeDate'), until=$('treeUntil'), giftCount=$('giftCount');
+const decor=$('decorStart'), gifts=$('giftsStart');
+const stageKeys=['treeBuild','treeDecor','treeGifts'];
+const stageNames=['Сборка','Украшение','Подарки'];
+const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+const pad=n=>String(n).padStart(2,'0');
+const hm=n=>pad(Math.floor(n/60))+':'+pad(n%60);
+const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+ new Date(value).toISOString().slice(0,10)===value;
+const validTime=value=>/^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+let manualSplit=false, manualUntil=false, customReady=false;
+function splitStream() {
+ if(!start.value || !end.value) return;
+ const a=minutes(start.value), span=minutes(end.value)-a;
+ if(span<3) return;
+ decor.value=hm(a+Math.max(1,Math.round(span*.05)));
+ gifts.value=hm(a+Math.max(2,Math.round(span*.2)));
+}
+function streamRows() {
+ const times=[start.value,decor.value,gifts.value,end.value];
+ return stageKeys.map((_,i)=>({first:date.value,from:times[i],last:date.value,to:times[i+1]}));
+}
+function decemberRows() {
+ const year=date.value.slice(0,4);
+ return [[21,22],[23,25],[28,31]].map(([a,b])=>({
+  first:year+'-12-'+a,last:year+'-12-'+b,from:start.value,to:end.value
+ }));
+}
+function readRows() {
+ if(mode.value==='december') return [];
+ if(mode.value==='stream') return streamRows();
+ return stageKeys.map(key=>$(key).checked ? {
+  first:$(key+'First').value,from:$(key+'From').value,last:$(key+'Last').value,to:$(key+'To').value
+ } : null);
+}
+function setRows(rows) {
+ const defaults=decemberRows();
+ stageKeys.forEach((key,i)=>{
+  $(key).checked=!!rows[i];
+  const r=rows[i] || defaults[i];
+  $(key+'First').value=r.first; $(key+'From').value=r.from;
+  $(key+'Last').value=r.last; $(key+'To').value=r.to;
+ });
+}
+function loadSchedule(query) {
+ const now=new Date(Date.now()+5*3600000);
+ if(now.toISOString().slice(11,16)>=end.value) now.setUTCDate(now.getUTCDate()+1);
+ date.value=validDate(query.get('treeDate')) ? query.get('treeDate') : now.toISOString().slice(0,10);
+ splitStream();
+ manualSplit=customReady=false;
+ mode.value=['stream','custom'].includes(query.get('treeMode')) ? query.get('treeMode') : 'december';
+ if(stageKeys.some(key=>query.has(key))) {
+  const rows=stageKeys.map(key=>{
+   const value=query.get(key);
+   if(value==='off') return null;
+   const [first,from,last,to]=(value||'').split(/[T_]/);
+   return {first,from,last,to};
+  });
+  const [a,b,c]=rows;
+  if(mode.value==='stream' && a && b && c && rows.every(r=>r.first===a.first && r.last===a.first) &&
+     a.to===b.from && b.to===c.from) {
+   date.value=a.first; start.value=a.from; decor.value=b.from; gifts.value=c.from; end.value=c.to;
+   manualSplit=true;
+  } else {
+   mode.value='custom';
+   setRows(rows);
+   customReady=true;
+  }
+ }
+ if(!customReady) setRows(decemberRows());
+ customReady=mode.value==='custom';
+ giftCount.value=query.get('giftCount') || (mode.value==='custom'?'3':'8');
+ manualUntil=query.has('treeUntil');
+ until.value=query.get('treeUntil')||'';
+ if(mode.value!=='december') {
+  for(const other of document.querySelectorAll('.group details[open]')) other.open=false;
+  $('treeSection').open=true;
+ }
+}
+loadSchedule(params);
+let previousMode=mode.value;
+mode.onchange=()=>{
+ if(mode.value==='custom' && !customReady) {
+  setRows(previousMode==='stream' ? streamRows() : decemberRows());
+  if(previousMode==='december') giftCount.value='3';
+  customReady=true;
+ }
+ if(mode.value==='stream' && previousMode==='december' && !customReady) giftCount.value='8';
+ if(mode.value==='stream' && !manualSplit) splitStream();
+ if(previousMode==='december') manualUntil=false;
+ previousMode=mode.value;
+ demo.value='';
+ refresh();
+};
+for(const key of stageKeys) {
+ const first=$(key+'First'),last=$(key+'Last');
+ first.onfocus=()=>{first.dataset.original=first.value;};
+ first.oninput=()=>{
+  if(first.value && (last.value===first.dataset.original || !last.value || first.value>last.value)) {
+   last.value=first.value;
+   first.dataset.original=first.value;
+  }
+ };
+}
+$('treeSchedule').addEventListener('input',event=>{
+ const target=event.target;
+ if(target===mode) return;
+ if(target===decor || target===gifts) manualSplit=true;
+ if(target===until) manualUntil=true;
+ if(mode.value==='stream' && !manualSplit && (target===start || target===end)) splitStream();
+ refresh();
+});
+
+function scheduleError(rows) {
+ if(!rows.length) return validTime(start.value) && validTime(end.value) && start.value<end.value ?
+  '' : 'Конец смены должен быть позже начала.';
+ let previous;
+ for(const [i,row] of rows.entries()) {
+  if(!row) continue;
+  const name=stageNames[i];
+  if(!validDate(row.first) || !validDate(row.last) || row.last<row.first)
+   return 'Проверь даты этапа «'+name+'».';
+  if(!validTime(row.from) || !validTime(row.to) || row.from>=row.to)
+   return 'Этап «'+name+'» должен закончиться позже, чем начался.';
+  if(previous && (previous.last>row.first || (previous.last===row.first && previous.to>row.from)))
+   return 'Этап «'+name+'» начинается до завершения предыдущего. Проверь даты и часы.';
+  previous=row;
+ }
+ if(!previous) return 'Выбери хотя бы один этап.';
+ if(!validDate(until.value) || until.value<previous.last)
+  return 'Ёлка должна оставаться в кадре до конца последнего этапа.';
+ return '';
+}
+function deliveryInfo(row) {
+ const count=Number(giftCount.value);
+ const step=(minutes(row.to)-minutes(row.from))*60/count;
+ const delivery=index=>{
+  const seconds=Math.round(minutes(row.from)*60+(index+.5)*step);
+  return hm(Math.floor(seconds/60))+(seconds%60?':'+pad(seconds%60):'');
+ };
+ if(count===1) return 'Один подарок в '+delivery(0)+'.';
+ const seconds=Math.round(step);
+ const interval=[seconds>=60 ? Math.floor(seconds/60)+' мин' : '',seconds%60 ? seconds%60+' с' : ''].filter(Boolean).join(' ');
+ return 'Интервал '+interval+' · '+delivery(0)+'–'+delivery(count-1);
+}
+const decemberDemos=[
+ ['21','21 декабря · Сборка'],['22','22 декабря · Открытие ширмы'],['23','23 декабря · Игрушки'],
+ ['24','24 декабря · Гирлянда'],['25','25 декабря · Звезда'],['26','26–27 декабря · Готовая ёлка'],
+ ['28','28 декабря · Первые подарки'],['29','29 декабря · Подарки'],['30','30 декабря · Подарки'],
+ ['31','31 декабря · Последний подарок']
+];
+let demoKey='';
+function updateDemos(rows) {
+ const active=rows.filter(Boolean);
+ const single=active.length>0 && active.every(r=>r.first===active[0].first && r.last===active[0].first);
+ const multiple=rows[2] && (Number(giftCount.value)>1 || rows[2].first!==rows[2].last);
+ const key=[single,!!multiple,...rows.map(Boolean)].join();
+ if(key===demoKey) return;
+ demoKey=key;
+ const options=rows.length ? [
+  ...(single ? [['stream','Весь стрим · ускоренно']] : []),
+  ...(rows[0] ? [['build','Сборка'],['reveal','Открытие ширмы']] : []),
+  ...(rows[1] ? [['ball','Игрушки'],['lights','Гирлянда'],['star','Звезда']] : []),
+  ...(rows[2] ? [['gift','Первый подарок']] : []),
+  ...(multiple ? [['lastGift','Последний подарок']] : []),
+  ['complete','Итог']
+ ] : decemberDemos;
+ const selected=demo.value;
+ demo.replaceChildren(new Option('По текущему времени',''),...options.map(([id,text])=>new Option(text,id)));
+ if(options.some(([id])=>id===selected)) demo.value=selected;
+}
+function updateSchedule(tree) {
+ const stream=mode.value==='stream', custom=mode.value==='custom', rows=readRows();
+ $('treeSchedule').disabled=!tree;
+ $('streamDate').hidden=$('decorTime').hidden=$('giftTime').hidden=!stream;
+ $('hours').hidden=custom;
+ $('hours').className=stream?'times stream':'times';
+ $('startLabel').textContent=stream?'Сборка с':'Начало';
+ $('endLabel').textContent=stream?'Конец стрима':'Конец';
+ $('stages').hidden=!custom;
+ for(const key of stageKeys) $(key+'Fields').hidden=!$(key).checked;
+ $('deliveries').hidden=!rows[2];
+ $('untilField').hidden=!rows.length;
+ const last=rows.filter(Boolean).pop()?.last;
+ if(!manualUntil && last) until.value=last.slice(5,7)==='12' ? last.slice(0,8)+'31' : last;
+ const error=tree ? scheduleError(rows) : '';
+ $('streamBar').hidden=!stream || !!error;
+ if(stream && !error) $('streamBar').style.gridTemplateColumns=rows.map(r=>(minutes(r.to)-minutes(r.from))+'fr').join(' ');
+ $('giftCountValue').textContent=giftCount.value;
+ giftCount.style.setProperty('--fill',100*(giftCount.value-1)/23+'%');
+ $('cadence').textContent=rows[2] && !error ? deliveryInfo(rows[2]) : '';
+ updateDemos(rows);
+ return error;
+}
+function addSchedule(query) {
+ if(mode.value!=='custom') {
+  query.set('treeStart',start.value);
+  query.set('treeEnd',end.value);
+ }
+ if(mode.value==='december') return;
+ query.set('treeMode',mode.value);
+ readRows().forEach((row,i)=>query.set(stageKeys[i],row ?
+  row.first+'T'+row.from+'_'+row.last+'T'+row.to : 'off'));
+ query.set('treeUntil',until.value);
+ query.set('giftCount',giftCount.value);
+}
+
 function link() {
  const u=new URL('obs_snow_soft.html',location.href);
- if(u.protocol!=='file:') u.searchParams.set('v','844b2248');
+ if(u.protocol!=='file:') u.searchParams.set('v','95c90c5f');
  for(const [,key] of fields) u.searchParams.set(key,$(key).value);
  for(const key of ['snowmen','tree']) u.searchParams.set(key,$(key).checked?'1':'0');
  u.searchParams.set('snowmanStyle',$('snowmanStyle').value);
- if($('tree').checked) {
-  u.searchParams.set('treeStart',start.value);
-  u.searchParams.set('treeEnd',end.value);
- }
+ if($('tree').checked) addSchedule(u.searchParams);
  return u;
 }
 function zoom(on) {
@@ -578,13 +847,14 @@ function refresh() {
   const display=key==='opacity'?Math.round(100*value):value;
   $(key+'Value').textContent=String(display).replace('.',',')+unit;
  }
- const invalid=tree && (!start.value || !end.value || start.value>=end.value);
- $('timeError').textContent=invalid?'Конец смены должен быть позже начала.':'';
+ const error=updateSchedule(tree);
+ const invalid=!!error;
+ $('timeError').textContent=error;
  if(invalid) $('treeSection').open=true;
  $('play').disabled=demo.disabled=invalid;
  $('rewardMode').hidden=!rewardsEnabled;
  $('open').disabled=$('copy').disabled=invalid || checking;
- url.placeholder=invalid?'Проверь время активности ёлки':checking?'Проверка канала…':'';
+ url.placeholder=invalid?'Проверь расписание ёлки':checking?'Проверка канала…':'';
  const preview=link();
  const source=new URL(preview);
  if(rewardsEnabled) source.searchParams.set('twitch','1');
@@ -605,7 +875,14 @@ function revealPreview() {
  if(bounds.top<0 || bounds.bottom>window.innerHeight) monitor.scrollIntoView({block:'nearest'});
 }
 $('play').onclick=()=>{
- if(!demo.value) {demo.value='25';refresh();}
+ if(!demo.value) {
+  const rows=readRows();
+  const canPlayStream=[...demo.options].some(option=>option.value==='stream');
+  if(canPlayStream) demo.value='stream';
+  else if(!rows.length) demo.value='25';
+  else demo.value=rows[2]?'gift':rows[1]?'star':'reveal';
+  refresh();
+ }
  else {clearTimeout(timer);const u=link();u.searchParams.set('demo',demo.value);setPreviewSource(u.href);}
  revealPreview();
 };
@@ -614,6 +891,7 @@ $('reset').onclick=()=>{
  for(const [,key,,,,,def] of fields) $(key).value=def;
  $('snowmen').checked=false; $('snowmanStyle').value='standard';
  $('tree').checked=true; start.value=start.defaultValue; end.value=end.defaultValue;
+ loadSchedule(new URLSearchParams()); previousMode=mode.value;
  demo.value=''; zoom(false); refresh();
 };
 $('background').onchange=()=>{
@@ -641,6 +919,10 @@ $('copy').onclick=async()=>{
 };
 $('open').onclick=()=>{if(url.value) window.open(url.value,'_blank','noopener,noreferrer');};
 refresh();
+if($('tree').checked && params.get('demo') && [...demo.options].some(option=>option.value===params.get('demo'))) {
+ demo.value=params.get('demo');
+ refresh();
+}
 </script>
 <script>
 // Неподвижный фон рисуется один раз в конструкторе. Источник OBS остаётся прозрачным.
